@@ -11,7 +11,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 	</parent>
 	<groupId>com.github.irybov</groupId>
 	<artifactId>bankdemo-mvc</artifactId>
-	<version>1.0.0-FINAL</version>
+	<version>1.0.8-FINAL</version>
 	<name>Bank demo</name>
 	<description>Demo project for Spring Boot monolith</description>
 	<packaging>war</packaging>
@@ -238,7 +238,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 <!-- 			</execution> -->
 <!-- 		</executions> -->
 <!-- 			</plugin> -->
-<!-- 			<plugin>
+			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<executions>
@@ -257,7 +257,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 				</configuration>
 				    </execution>
     			</executions>
-			</plugin> -->
+			</plugin>
         <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-war-plugin</artifactId>

@@ -33,25 +33,26 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         final AccountDetails details = accountDetailsService.loadUserByUsername(auth.getName());
 //        final Account account = details.getAccount();
         
-        if(!passwordEncoder.matches(password, details.getPassword())) {
-            throw new BadCredentialsException("Wrong password");
-        }
-        
-        if(auth.getDetails() instanceof CustomWebAuthenticationDetails) {
-        	String code = ((CustomWebAuthenticationDetails) auth.getDetails()).getCode();
-        	code.trim();
-        	if(code == null || code.isEmpty()) {
-        		throw new BadCredentialsException("Absent verfication code");
-        	}
-        	if(!cache.getIfPresent(details.getAccount().getEmail()).equals(code)) {
-        		throw new BadCredentialsException("Invalid verfication code");
-        	}
-        	return new UsernamePasswordAuthenticationToken(details, password, details.getAuthorities());
-        }
-        else {
-        	return new UsernamePasswordAuthenticationToken(details, password, 
-        			Arrays.asList(new SimpleGrantedAuthority("ROLE_TEMP")));
-        }
+            if(!passwordEncoder.matches(password, details.getPassword())) {
+                throw new BadCredentialsException("Wrong password");
+            }
+            
+            if(auth.getDetails() instanceof CustomWebAuthenticationDetails) {
+                
+            	String code = ((CustomWebAuthenticationDetails) auth.getDetails()).getCode();
+            	code.trim();
+            	if(code == null || code.isEmpty()) {
+            		throw new BadCredentialsException("Absent verfication code");
+            	}
+            	if(!cache.getIfPresent(details.getAccount().getEmail()).equals(code)) {
+            		throw new BadCredentialsException("Invalid verfication code");
+            	}
+            	return new UsernamePasswordAuthenticationToken(details, password, details.getAuthorities());
+            }
+            else {
+            	return new UsernamePasswordAuthenticationToken(details, password, 
+            			Arrays.asList(new SimpleGrantedAuthority("ROLE_TEMP")));
+            }
         
 	}
 

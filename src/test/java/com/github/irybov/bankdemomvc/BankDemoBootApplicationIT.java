@@ -399,7 +399,7 @@ public class BankDemoBootApplicationIT {
 		            .content(EntityUtils.toString(new UrlEncodedFormEntity(Arrays.asList(
 		                    new BasicNameValuePair("phone", PHONE), 
 		                    new BasicNameValuePair("password", "superadmin"), 
-		                    new BasicNameValuePair("code", "XYZ")
+		                    new BasicNameValuePair("code", "5678")
 		    )))))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/login?error=true"))
@@ -437,7 +437,7 @@ public class BankDemoBootApplicationIT {
 			
 			hashPassword();
 			for(int i = 1; i < 4; i++) {
-			mockMVC.perform(formLogin("/auth").user("phone", PHONE).password("localadmin"))
+			mockMVC.perform(formLogin("/auth").user("phone", PHONE).password("notanadmin"))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/login?error=true"))
 //				.andExpect(result -> assertThat

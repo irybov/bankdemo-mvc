@@ -31,8 +31,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ConstraintViolationException.class)
 //	@ResponseBody
 //	ValidationErrorResponse onConstraintValidationException(ConstraintViolationException exc) {
-	ModelAndView handleConstraintValidation(ConstraintViolationException exc, 
-			HttpServletResponse response) {		
+	ModelAndView handleConstraintValidation(ConstraintViolationException exc, HttpServletResponse response) {		
 				
 	    ValidationErrorResponse error = new ValidationErrorResponse();
 	    for(ConstraintViolation<?> violation : exc.getConstraintViolations()) {

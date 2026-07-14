@@ -287,7 +287,7 @@ class AuthControllerTest {
 		
 		doReturn(details).when(accountDetailsService).loadUserByUsername(anyString());
 //		doReturn(false).when(passwordEncoder).matches("superadmin", password);
-		when(cache.getIfPresent(email)).thenReturn("XYZ");
+		when(cache.getIfPresent(email)).thenReturn("5678");
 		
 		mockMVC.perform(post("/auth").with(csrf())
 				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -297,7 +297,7 @@ class AuthControllerTest {
 	                    new BasicNameValuePair("code", "1234")
 	    )))))
 			.andExpect(status().is3xxRedirection())
-//			.andExpect(redirectedUrl("/login?error=true"))
+			.andExpect(redirectedUrl("/login?error=true"))
 //				(result.getResolvedException() instanceof BadCredentialsException).isTrue())
 //			.andExpect(result -> assertEquals
 //				("Invalid verfication code", result.getResolvedException().getMessage()))

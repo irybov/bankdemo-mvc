@@ -3,6 +3,9 @@
  xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity5">
 <head>
 <meta charset="UTF-8">
+<!-- <meta th:name="_csrf" th:content="${_csrf.token}"/> -->
+<!-- <meta th:name="_csrf_parameter" th:content="${_csrf.parameterName}"/> -->
+<!-- <meta th:name="_csrf_header" th:content="${_csrf.headerName}"/> -->
 <title>Log In</title>
 	<link th:rel="stylesheet" th:href="@{/webjars/bootstrap/5.1.3/css/bootstrap.min.css}"/>
 	<link th:rel="stylesheet" th:href="@{/css/stylish.css}"/>
@@ -40,23 +43,50 @@
 <script th:src="@{/webjars/jquery/3.6.0/jquery.min.js}"></script>
 <script type="text/javascript">
 function getCode(){
-/* 
-    var token = $("meta[name='_csrf']").attr("content");
-    var header = $("meta[name='_csrf_header']").attr("content");
-    var requestHeaders = {};
-    requestHeaders[header] = token;
- */
-	$("#credentials").hide();
-    $("#verification").show();
-    var phone = $("#phone").val();
-    var password = $("#password").val();
-    $.ajax({
-        url: "/bankdemo/code",
-        type: "GET",
-//         headers: requestHeaders,
-        beforeSend: function(xhr)
-        	{xhr.setRequestHeader("Authorization", "Basic " + btoa(phone + ":" + password));}
-    });
+//	event.preventDefault();
+//     const token = $("meta[name='_csrf']").attr("content");
+//     const header = $("meta[name='_csrf_header']").attr("content");
+//     const requestHeaders = {};
+//     requestHeaders[header] = token; 
+	
+    const phone = $("#phone").val();
+    const password = $("#password").val();
+//     const selectedData = {
+//     		phone: $("#phone").val(),
+//     		password: $("#password").val()
+//     };
+// 	$.ajax({
+// //		headers: requestHeaders,
+// 	    url: "/bankdemo/auth",
+// 	    method: "POST",
+// // 	    beforeSend: function(xhr)
+// // 	    	{xhr.setRequestHeader(header, token);
+// // 	    },
+// //	    data: new FormData($('#login-form')[0]),
+// 		data: selectedData,
+// 	    processData: false,
+// 	    contentType: false,
+	    
+// 	    success: function(response){
+//		$("#credentials").hide();
+//	    $("#verification").show();
+		    $.ajax({
+		        url: "/bankdemo/code",
+		        method: "GET",
+		        beforeSend: function(xhr){
+		        	xhr.setRequestHeader("Authorization", "Basic " + btoa(phone + ":" + password));
+		        },
+			    success: function(){
+					$("#credentials").hide();
+				    $("#verification").show();
+			    }
+// 			    error: function() {
+// 			    	location.reload();
+// //			    	window.location.href = "/bankdemo/login?error=true";
+// 			    }
+		    });    
+//		}
+//	});
 }
 </script>
 </div>

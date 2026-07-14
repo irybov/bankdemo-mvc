@@ -74,6 +74,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
     private static final String[] WHITE_LIST_URLS = { 
 //    		"/home", 
     		"/login", 
+//    		"/login?error=true", 
 //   		"/register", 
     		"/confirm", 
     		"/activate/*", 
@@ -214,7 +215,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         protected void configure(AuthenticationManagerBuilder auth) throws Exception {
         	auth.authenticationProvider(authProvider);
         }
- */   	
+*/    	
     	@Override
         protected void configure(HttpSecurity http) throws Exception {
     		
@@ -223,11 +224,21 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 //    		    .csrfTokenRepository(csrfTokenRepository)
 //    		    .sessionAuthenticationStrategy(new CsrfAuthenticationStrategy(csrfTokenRepository))
 //    		    	.and()
+            	.httpBasic()
+//            	.and()
+//		.exceptionHandling()
+//		.authenticationEntryPoint((request, response, authExc) -> {
+//		    response.sendRedirect(request.getContextPath() + "/login?error=true");
+//		})
+		.and()
     		    .mvcMatcher("/code")
                 .authorizeRequests()
-    			.mvcMatchers("/code").hasRole("TEMP")
-        			.and()
-                .httpBasic();
+    			.mvcMatchers("/code").hasRole("TEMP");
+//        			.and()
+//        			.exceptionHandling()
+//        			.authenticationEntryPoint((request, response, authExc) -> {
+//        			    response.sendRedirect(request.getContextPath() + "/login?error=true");
+//        			});
         }
     	
     }

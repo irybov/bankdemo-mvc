@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 //import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -41,7 +42,7 @@ public class AccountDetailsService implements UserDetailsService {
 		
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	@Override
-	public AccountDetails loadUserByUsername(String phone) throws UsernameNotFoundException {
+	public AccountDetails loadUserByUsername(String phone) throws AuthenticationException {
 		
 //		accountService = (AccountService) context.getBean("accountServiceAlias");
 		Account account = null;
