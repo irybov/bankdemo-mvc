@@ -52,7 +52,7 @@ public class AccountServiceDAO implements AccountService {
 		}
 		
 		Account account = modelMapper.map(accountRequest, Account.class);
-		bCryptPasswordEncoder.encode(accountRequest.getPassword());
+		account.setPassword(bCryptPasswordEncoder.encode(accountRequest.getPassword()));
 		account.addRole(Role.CLIENT);
 		
 		try {

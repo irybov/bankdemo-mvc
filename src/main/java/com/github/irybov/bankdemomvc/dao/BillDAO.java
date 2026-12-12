@@ -21,13 +21,13 @@ public class BillDAO {
 	}
 	
 	public void updateBill(Bill bill) {		
-		if(entityManager.contains(bill)) entityManager.merge(bill);
-		else saveBill(bill);
+		if (bill.getId() == null) entityManager.persist(bill);
+		else entityManager.merge(bill);
 	}
 	
 	public void deleteBill(int id) {	
 		Bill bill = getBill(id);
-		entityManager.remove(bill);
+		if (bill != null) entityManager.remove(bill);
 	}
 	
 	public Bill getBill(int id) {

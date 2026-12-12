@@ -36,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +46,9 @@ import java.util.Map;
 import java.util.Set;
 
 import javax.mail.internet.MimeMessage;
+import javax.persistence.EntityManager;
 import javax.persistence.EntityNotFoundException;
+import javax.persistence.PersistenceContext;
 
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
@@ -55,10 +58,12 @@ import org.eclipse.jetty.http.HttpStatus;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -139,9 +144,9 @@ import com.icegreen.greenmail.util.ServerSetupTest;
 
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @TestPropertySource("classpath:custom.properties")
-//@Sql("/test-data-h2.sql")
 @AutoConfigureMockMvc
 @Transactional
+@TestInstance(Lifecycle.PER_CLASS)
 public class BankDemoBootApplicationIT {
 
 	@Autowired
@@ -150,16 +155,20 @@ public class BankDemoBootApplicationIT {
     @Autowired
     private ApplicationContext context;
 	
-	private static WireMockServer wireMockServer;
+	private WireMockServer wireMockServer;
 	@Value("${external.payment-service}")
-	private static String externalURL;
+	private String externalURL;
 	
 	@BeforeAll
-	static void prepare() {
-		wireMockServer = new WireMockServer(new WireMockConfiguration().port(4567));
+	void prepare() {
+	    URI uri = URI.create(externalURL);
+	    String host = uri.getHost();
+	    int port = uri.getPort() != -1 ? uri.getPort() : 4567;
+		wireMockServer = new WireMockServer(WireMockConfiguration.options().bindAddress(host).port(port));
 	    wireMockServer.start();
-	    WireMock.configureFor(externalURL, 4567);
 	}
+	@BeforeEach
+	void setup() {wireMockServer.resetAll();}
 	
 	private Authentication authentication() {return SecurityContextHolder.getContext().getAuthentication();}
 
@@ -298,6 +307,11 @@ public class BankDemoBootApplicationIT {
 		        .withConfiguration(GreenMailConfiguration.aConfig().withUser("irybov", "bankdemo"))
 		        .withPerMethodLifecycle(false);
 		
+		@PersistenceContext
+		private EntityManager entityManager;
+		@Autowired
+		private ActiveImpl activeImpl;
+		
 		@Test
 		void httpSessionEventPublisherBeanIsRegistered() {
 			assertThat(context.getBeanNamesForType(HttpSessionEventPublisher.class)).hasSize(1);
@@ -306,18 +320,18 @@ public class BankDemoBootApplicationIT {
 		
 		private static final String PHONE = "0000000000";				
 		private void hashPassword() {
-			
-			Account account = null;
-			if(accountService instanceof AccountServiceJPA) {
-				account = jpa.findByPhone(PHONE).get();
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				jpa.saveAndFlush(account);
-			}
-			else if(accountService instanceof AccountServiceDAO) {
-				account = dao.getAccount(PHONE);
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				dao.updateAccount(account);
-			}
+		    ImplMode mode = activeImpl.get();
+		    if (mode == ImplMode.JPA) {
+		        Account account = jpa.findByPhone(PHONE).orElseThrow(AssertionError::new);
+		        account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
+		        jpa.saveAndFlush(account);
+		    }
+		    else if (mode == ImplMode.DAO) {
+		        Account account = dao.getAccount(PHONE);
+		        account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
+		        dao.updateAccount(account);
+		        entityManager.flush();
+		    }
 		}
 		
 		private String mailbox = "@greenmail.io";
@@ -875,20 +889,25 @@ public class BankDemoBootApplicationIT {
 		@Autowired
 		private AccountDAO dao;
 		
-		private static final String PHONE = "1111111111";		
+		@PersistenceContext
+		private EntityManager entityManager;
+		@Autowired
+		private ActiveImpl activeImpl;
+		
+		private static final String PHONE = "1111111111";
 		private void hashPassword() {
-			
-			Account account = null;
-			if(accountService instanceof AccountServiceJPA) {
-				account = jpa.findByPhone(PHONE).get();
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				jpa.saveAndFlush(account);
-			}
-			else if(accountService instanceof AccountServiceDAO) {
-				account = dao.getAccount(PHONE);
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				dao.updateAccount(account);
-			}
+		    ImplMode mode = activeImpl.get();
+		    if (mode == ImplMode.JPA) {
+		        Account account = jpa.findByPhone(PHONE).orElseThrow(AssertionError::new);
+		        account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
+		        jpa.saveAndFlush(account);
+		    }
+		    else if (mode == ImplMode.DAO) {
+		        Account account = dao.getAccount(PHONE);
+		        account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
+		        dao.updateAccount(account);
+		        entityManager.flush();
+		    }
 		}
 		
 		@Value("${external.payment-service}")
@@ -1680,8 +1699,6 @@ public class BankDemoBootApplicationIT {
 	}
 	
 	@AfterAll
-	static void clear() {
-		wireMockServer.stop();
-	}
+	void clear() {wireMockServer.stop();}
 	
 }
