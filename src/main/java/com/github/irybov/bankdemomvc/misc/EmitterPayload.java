@@ -1,5 +1,7 @@
 package com.github.irybov.bankdemomvc.misc;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -9,4 +11,5 @@ public class EmitterPayload {
 
 	private int id;
 	private double income;
+//	private final BigDecimal balance;
 }

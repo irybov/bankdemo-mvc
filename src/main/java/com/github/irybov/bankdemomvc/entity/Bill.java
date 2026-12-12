@@ -2,6 +2,7 @@ package com.github.irybov.bankdemomvc.entity;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
@@ -64,11 +65,11 @@ public class Bill {
 	
 	@PrePersist
 	protected void onCreate() {
-		createdAt = OffsetDateTime.now();
+		createdAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
 	}
 	@PreUpdate
 	protected void onUpdate() {
-		updatedAt = OffsetDateTime.now();
+		updatedAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
 	}
 	
 }

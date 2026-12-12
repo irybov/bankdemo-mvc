@@ -1,6 +1,7 @@
 package com.github.irybov.bankdemomvc.security;
 
 import java.time.OffsetDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,8 @@ import org.springframework.security.authentication.event.AuthenticationSuccessEv
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.irybov.bankdemomvc.dao.AccountDAO;
@@ -26,126 +29,155 @@ import com.github.irybov.bankdemomvc.entity.LoginSuccess;
 import com.github.irybov.bankdemomvc.entity.LoginSuccess.LoginSuccessBuilder;
 import com.github.irybov.bankdemomvc.jpa.AccountJPA;
 import com.github.irybov.bankdemomvc.jpa.LoginJPA;
+import com.github.irybov.bankdemomvc.misc.ImplMode;
+import com.github.irybov.bankdemomvc.util.ActiveImpl;
+import com.github.irybov.bankdemomvc.util.LoginPolicy;
 
 @Component
 public class LoginListener {
-	
-	@Autowired
-	private LoginJPA loginJPA;
-	@Autowired
-	private LoginDAO loginDAO;
-	@Autowired
-	private AccountJPA accountJPA;
-	@Autowired
-	private AccountDAO accountDAO;
-	
-	private Account account;
-	private String impl;
-	@Autowired
-	public void setImpl(@Value("${bean.service-impl}") String impl) {this.impl = impl;}
-	public String getImpl() {return this.impl;}
-	
-	private UsernamePasswordAuthenticationToken token;
-	private WebAuthenticationDetails details;
-	
+
+    private final LoginJPA loginJPA;
+    private final LoginDAO loginDAO;
+    private final AccountJPA accountJPA;
+    private final AccountDAO accountDAO;
+    private final ActiveImpl activeImpl;
+    private final TransactionOperations readTx;
+    private final TransactionOperations writeTx;
+
     @Autowired
-    private TransactionTemplate template;
-	
-	@EventListener
-	public void listen(AbstractAuthenticationEvent event) {
-		
-		if(event.getSource() instanceof UsernamePasswordAuthenticationToken) {
-			token = (UsernamePasswordAuthenticationToken) event.getSource();
-		}
-		if(token.getDetails() instanceof WebAuthenticationDetails) {
-			details = (WebAuthenticationDetails) token.getDetails();
-		}
-		if(token.getPrincipal() instanceof String) {
-			String phone = (String) token.getPrincipal();
-			
-			template.setReadOnly(true);
-			if(impl.equals("JPA")) {
-				Optional<Account> optional  = template.execute(status ->  {
-					return accountJPA.findByPhone(phone);
-				});
-				account = optional.orElseThrow(() -> 
-						new UsernameNotFoundException("User " + phone + " not found"));
-			}
-			else if(impl.equals("DAO")) {
-				account = template.execute(status ->  {return accountDAO.getAccount(phone);});
-				if(account == null) throw new UsernameNotFoundException
-										("User " + phone + " not found");
-			}
-			template.setReadOnly(false);
-		}
-		
-		if(event instanceof AuthenticationFailureBadCredentialsEvent) {
-			
-			LoginFailureBuilder<?, ?> builder = LoginFailure.builder();
-			builder
-				.account(account)
-				.sourceIp(details.getRemoteAddress())
-				.createdAt(OffsetDateTime.now());
-			
-			Login failure = null;
-//			template.setReadOnly(true);
-			if(impl.equals("JPA")) {
-				failure = template.execute(status ->  {
-					return loginJPA.saveAndFlush(builder.build());
-				});
-			}
-			else if(impl.equals("DAO")) {
-				failure = template.execute(status ->  {
-					return loginDAO.saveLogin(builder.build());
-				});
-			}
-//			template.setReadOnly(false);
-			
-			if(failure.getAccount() != null) {lockAccount(failure.getAccount().getId());}
-		}
-		else if(event instanceof AuthenticationSuccessEvent) {
-			
-			LoginSuccessBuilder<?, ?> builder = LoginSuccess.builder();
-			builder
-				.account(account)
-				.sourceIp(details.getRemoteAddress())
-				.createdAt(OffsetDateTime.now());
-			
-			if(impl.equals("JPA")) {
-				template.executeWithoutResult(status ->  {loginJPA.saveAndFlush(builder.build());});
-			}
-			else if(impl.equals("DAO")) {
-				template.executeWithoutResult(status ->  {loginDAO.saveLogin(builder.build());});
-			}
-		}		
-	}
-	private void lockAccount(int id) {
-		List<? extends Login> failures = null;
-		
-		template.setReadOnly(true);
-		if(impl.equals("JPA")) {
-			failures = template.execute(status ->  {
-				return loginJPA.findByAccountIdAndCreatedAtIsAfter
-						(id, OffsetDateTime.now().minusHours(1L));
-			});
-		}
-		else if(impl.equals("DAO")) {
-			failures = template.execute(status ->  {
-				return loginDAO.getByTime(id, OffsetDateTime.now().minusHours(1L));
-			});
-		}		
-		template.setReadOnly(false);
-		
-		if(failures.size() > 2) {
-			account.setActive(false);
-			
-			if(impl.equals("JPA")) {
-				template.executeWithoutResult(status ->  {accountJPA.save(account);});
-			}
-			else if(impl.equals("DAO")) {
-				template.executeWithoutResult(status ->  {accountDAO.updateAccount(account);});
-			}
-		}
-	}
-	
+    public LoginListener(
+            LoginJPA loginJPA,
+            LoginDAO loginDAO,
+            AccountJPA accountJPA,
+            AccountDAO accountDAO,
+            ActiveImpl activeImpl,
+            PlatformTransactionManager txManager
+    ) {
+        this(loginJPA, loginDAO, accountJPA, accountDAO, activeImpl,
+                readOnlyTemplate(txManager), new TransactionTemplate(txManager));
+    }
+
+    LoginListener(
+            LoginJPA loginJPA,
+            LoginDAO loginDAO,
+            AccountJPA accountJPA,
+            AccountDAO accountDAO,
+            ActiveImpl activeImpl,
+            TransactionOperations readTx,
+            TransactionOperations writeTx
+    ) {
+        this.loginJPA = loginJPA;
+        this.loginDAO = loginDAO;
+        this.accountJPA = accountJPA;
+        this.accountDAO = accountDAO;
+        this.activeImpl = activeImpl;
+        this.readTx = readTx;
+        this.writeTx = writeTx;
+    }
+
+    private static TransactionTemplate readOnlyTemplate(PlatformTransactionManager txManager) {
+        TransactionTemplate template = new TransactionTemplate(txManager);
+        template.setReadOnly(true);
+        return template;
+    }
+
+    @EventListener
+    public void listen(AbstractAuthenticationEvent event) {
+        if (!(event.getSource() instanceof UsernamePasswordAuthenticationToken)) {
+            return;
+        }
+        UsernamePasswordAuthenticationToken token =
+                (UsernamePasswordAuthenticationToken) event.getSource();
+
+        String sourceIp = null;
+        if (token.getDetails() instanceof WebAuthenticationDetails) {
+            sourceIp = ((WebAuthenticationDetails) token.getDetails()).getRemoteAddress();
+        }
+
+        ImplMode mode = activeImpl.get();
+        Account account = null;
+        if (token.getPrincipal() instanceof String) {
+            account = loadAccount((String) token.getPrincipal(), mode);
+        }
+
+        if (event instanceof AuthenticationFailureBadCredentialsEvent) {
+            LoginFailure entry = LoginFailure.builder()
+                    .account(account)
+                    .sourceIp(sourceIp)
+                    .createdAt(OffsetDateTime.now())
+                    .build();
+
+            Login failure = saveLogin(entry, mode);
+            if (account != null && failure != null && failure.getAccount() != null) {
+                lockAccount(account, failure.getAccount().getId(), mode);
+            }
+        } else if (event instanceof AuthenticationSuccessEvent) {
+            LoginSuccess entry = LoginSuccess.builder()
+                    .account(account)
+                    .sourceIp(sourceIp)
+                    .createdAt(OffsetDateTime.now())
+                    .build();
+
+            saveLoginWithoutResult(entry, mode);
+        }
+    }
+
+    private Account loadAccount(String phone, ImplMode mode) {
+        Account found = readTx.<Account>execute(status -> {
+            if (mode == ImplMode.JPA) {
+                return accountJPA.findByPhone(phone).orElse(null);
+            } else if (mode == ImplMode.DAO) {
+                return accountDAO.getAccount(phone);
+            }
+            return null;
+        });
+        if (found == null) {
+            throw new UsernameNotFoundException("User " + phone + " not found");
+        }
+        return found;
+    }
+
+    private Login saveLogin(LoginFailure entry, ImplMode mode) {
+        return writeTx.<Login>execute(status -> {
+            if (mode == ImplMode.JPA) {
+                return loginJPA.saveAndFlush(entry);
+            } else if (mode == ImplMode.DAO) {
+                return loginDAO.saveLogin(entry);
+            }
+            return null;
+        });
+    }
+
+    private void saveLoginWithoutResult(LoginSuccess entry, ImplMode mode) {
+        writeTx.executeWithoutResult(status -> {
+            if (mode == ImplMode.JPA) {
+                loginJPA.saveAndFlush(entry);
+            } else if (mode == ImplMode.DAO) {
+                loginDAO.saveLogin(entry);
+            }
+        });
+    }
+
+    private void lockAccount(Account account, int id, ImplMode mode) {
+        OffsetDateTime threshold = LoginPolicy.failureWindowStart(OffsetDateTime.now());
+        List<? extends Login> failures = readTx.<List<? extends Login>>execute(status -> {
+            if (mode == ImplMode.JPA) {
+                return loginJPA.findByAccountIdAndCreatedAtIsAfter(id, threshold);
+            } else if (mode == ImplMode.DAO) {
+                return loginDAO.getByTime(id, threshold);
+            }
+            return Collections.<Login>emptyList();
+        });
+
+        if (LoginPolicy.shouldLock(failures)) {
+            account.setActive(false);
+            writeTx.executeWithoutResult(status -> {
+                if (mode == ImplMode.JPA) {
+                    accountJPA.save(account);
+                } else if (mode == ImplMode.DAO) {
+                    accountDAO.updateAccount(account);
+                }
+            });
+        }
+    }
 }

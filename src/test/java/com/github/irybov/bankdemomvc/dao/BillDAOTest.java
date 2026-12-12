@@ -1,10 +1,17 @@
 package com.github.irybov.bankdemomvc.dao;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -15,9 +22,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockito.InjectMocks;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.irybov.bankdemomvc.dao.BillDAO;
 import com.github.irybov.bankdemomvc.entity.Account;
@@ -35,6 +45,9 @@ class BillDAOTest {
 	
 	private Bill bill;
 	private Account account;
+	
+	@Autowired
+	private TransactionTemplate template;
 	
 	@BeforeAll
 	void prepare() {
@@ -68,6 +81,67 @@ class BillDAOTest {
 		
 		bills = billDAO.getByOwner(4);
 		assertThat(bills.size()).isEqualTo(0);
+	}
+	
+	@Test
+	void getBillForUpdateBlocksSecondTransaction() throws Exception {
+		TransactionTemplate requiresNew = new TransactionTemplate(template.getTransactionManager());
+		requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+		int lockedBillId = requiresNew.execute(status -> {
+			Account acc = new Account(
+					"Kylie", "Bunbury", "5555555555", "lock@greenmail.io",
+					LocalDate.of(1989, 1, 30), "blackmamba", true);
+			entityManager.persist(acc);
+			Bill b = new Bill("SEA", true, acc);
+			billDAO.saveBill(b);
+			entityManager.flush();
+			return b.getId();
+		});
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try {
+			Future<?> holder = pool.submit(() -> requiresNew.executeWithoutResult(status -> {
+				assertThat(billDAO.getBillForUpdate(lockedBillId)).isNotNull();
+				locked.countDown();
+				try {
+					assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new RuntimeException(e);
+				}
+			}));
+
+			assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+
+			Future<?> waiter = pool.submit(() -> requiresNew.executeWithoutResult(status ->
+					assertThat(billDAO.getBillForUpdate(lockedBillId)).isNotNull()
+			));
+
+			assertThatThrownBy(() -> waiter.get(250, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+
+			release.countDown();
+			holder.get(5, TimeUnit.SECONDS);
+			waiter.get(5, TimeUnit.SECONDS);
+		}
+		finally {
+			release.countDown();
+			pool.shutdownNow();
+			requiresNew.executeWithoutResult(status -> {
+				Bill b = entityManager.find(Bill.class, lockedBillId);
+				if (b != null) {
+					Account acc = b.getOwner();
+					entityManager.remove(b);
+					if (acc != null) {
+						entityManager.remove(acc);
+					}
+				}
+			});
+		}
 	}
 	
     @AfterEach

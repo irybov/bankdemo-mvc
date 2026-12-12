@@ -1,12 +1,13 @@
 package com.github.irybov.bankdemomvc.dao;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -25,8 +26,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 //import org.junit.jupiter.api.TestMethodOrder;
 import org.mockito.InjectMocks;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.github.irybov.bankdemomvc.dao.AccountDAO;
@@ -34,140 +37,133 @@ import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.security.Role;
 
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-//@TestMethodOrder(OrderAnnotation.class)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
+@Import(AccountDAO.class)
 class AccountDAOTest {
-	
-	@PersistenceContext
-	private EntityManager entityManager;
-	@InjectMocks
-	private AccountDAO accountDAO;
 
-	private String oldPN;
-	private String newPN;
-	private Account account;
-	
-	@BeforeAll
-	void prepare() {
-		ReflectionTestUtils.setField(accountDAO, "entityManager", entityManager);
-		oldPN = new String("0000000000");
-		newPN = new String("9999999999");
-	}
-	@BeforeEach
-	void set_up() {
-		entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
-		entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
-		entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
-		account = new Account
-				("Admin", "Adminov", "0000000000", "adminov@greenmail.io", LocalDate.of(2001, 01, 01), "superadmin", true);
-		account.addRole(Role.ADMIN);
-		accountDAO.saveAccount(account);
-	}
-	
-	@Test
-//	@Order(1)
-	void check_that_phone_present() {
-        assertThat(accountDAO.getPhone(oldPN).get()).isEqualTo(account.getPhone());
-	}
-	
-    @Test
-//	@Order(2)
-	void check_that_phone_not_present() {
-//		assertThatExceptionOfType(NoResultException.class)
-//		.isThrownBy(() -> {accountDAO.getPhone(newPN);});
-		assertThat(accountDAO.getPhone(newPN)).isEmpty();
-	}
-	
-	@Test
-//	@Order(3)
-	void search_by_phone() {
-		Account fromDB = accountDAO.getAccount(oldPN);
-		assertThat(fromDB).isEqualTo(account);
-		fromDB = accountDAO.getWithBills(oldPN);
-		assertThat(fromDB).isEqualTo(account);
-	}
+    private static final String OLD_PHONE = "0000000000";
+    private static final String NEW_PHONE = "9999999999";
 
-	@Test
-//	@Order(4)
-	void update_and_compare() {
-		Account fromDB = accountDAO.getAccount(oldPN);
-		fromDB.setPhone(newPN);
-		accountDAO.updateAccount(fromDB);
-		Account updated = accountDAO.getAccount(newPN);		
-		assertThat(fromDB).isEqualTo(updated);
-	}
-    
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Autowired
+    private AccountDAO accountDAO;
+
+    private Account admin;
+
+    @BeforeEach
+    void setUp() {
+        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+
+        admin = new Account("Admin", "Adminov", OLD_PHONE, "adminov@greenmail.io",
+                LocalDate.of(2001, Month.JANUARY, 1), "superadmin", true);
+        admin.addRole(Role.ADMIN);
+        accountDAO.saveAccount(admin);
+        flushAndClear();
+    }
+
     @Test
-//	@Order(5)
-    void check_for_clients_presence() {
-    	List<Account> clients = accountDAO.getAll();
-    	assertThat(clients).isNotNull();
-    	assertThat(clients.isEmpty()).isTrue();
-    	
-		Account vixenEntity = new Account
-		("Kae", "Yukawa", "1111111111", "yukawa@greenmail.io", LocalDate.of(1985, Month.AUGUST, 31), "supervixen", true);
-		vixenEntity.addRole(Role.CLIENT);
-		Account blondeEntity = new Account
-		("Hannah", "Waddingham", "2222222222", "waddingham@greenmail.io", LocalDate.of(1974, Month.JULY, 28), "bustyblonde", true);
-		blondeEntity.addRole(Role.CLIENT);
-		Account gingerEntity = new Account
-		("Ella", "Hughes", "3333333333", "hughes@greenmail.io", LocalDate.of(1995, Month.JUNE, 13), "gingerchick", true);
-//		gingerEntity.addRole(Role.CLIENT);
-		gingerEntity.addRole(Role.ADMIN);
-		
-    	List<Account> whores = new ArrayList<>();
-    	Collections.addAll(whores, vixenEntity, blondeEntity, gingerEntity);
-    	whores.forEach(accountDAO::saveAccount);
-    	
-    	clients = accountDAO.getAll();
-    	assertThat(clients.isEmpty()).isFalse();
-    	assertThat(clients.size()).isEqualTo(whores.size() - 1);
+    void checkPhonePresence() {
+        assertThat(accountDAO.getPhone(OLD_PHONE)).contains(OLD_PHONE);
+        assertThat(accountDAO.getPhone(NEW_PHONE)).isEmpty();
     }
-    
+
     @Test
-//	@Order(6)
-    void produce_persistence_exception() {
-		Account fakeAdmin = new Account
-				("Admin", "Adminov", "0000000000", "adminov@greenmail.io", LocalDate.of(2001, 01, 01), "superadmin", true);
-		fakeAdmin.addRole(Role.CLIENT);
-		assertThatExceptionOfType(PersistenceException.class)
-				.isThrownBy(() -> {accountDAO.saveAccount(fakeAdmin);});
+    void searchByPhone() {
+        assertThat(accountDAO.getAccount(OLD_PHONE)).isEqualTo(admin);
+        assertThat(accountDAO.getWithBills(OLD_PHONE)).isEqualTo(admin);
     }
-    
+
     @Test
-    void search_disabled_accounts() {
-    	Account blackEntity = new Account
-				("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", LocalDate.of(1989, 01, 30), "blackmamba", false);
-		Account vixenEntity = new Account
-				("Kae", "Yukawa", "1111111111", "yukawa@greenmail.io", LocalDate.of(1985, Month.AUGUST, 31), "supervixen", false);
-		Account blondeEntity = new Account
-				("Hannah", "Waddingham", "2222222222", "waddingham@greenmail.io", LocalDate.of(1974, Month.JULY, 28), "bustyblonde", false);
-		Account gingerEntity = new Account
-				("Ella", "Hughes", "3333333333", "hughes@greenmail.io", LocalDate.of(1995, Month.JUNE, 13), "gingerchick", false);
-    	List<Account> accounts = new ArrayList<>();
-    	Collections.addAll(accounts, blackEntity, vixenEntity, blondeEntity, gingerEntity);
-    	accounts.forEach(accountDAO::saveAccount);
-    	
-    	accounts = accountDAO.getByTime(false, OffsetDateTime.now().minusMinutes(1L));
-    	assertThat(accounts.size() == 4);
-    	
-    	accountDAO.batchUpdate(accounts);
-    	
-    	accounts = accountDAO.getByTime(false, OffsetDateTime.now().minusMinutes(1L));
-    	assertThat(accounts).isNotNull();
-    	assertThat(accounts.isEmpty()).isTrue();
-    }	
-	
-    @AfterEach
-    void tear_down() {
-    	accountDAO.deleteAccount(account);
-    	account = null;
+    void updateDetachedAccount_persistsChangesAndSetsUpdatedAt() {
+        Account detached = accountDAO.getAccount(OLD_PHONE);
+        flushAndClear();
+
+        detached.setPhone(NEW_PHONE);
+        detached.setActive(false);
+        accountDAO.updateAccount(detached);
+        flushAndClear();
+
+        Account reloaded = accountDAO.getAccount(NEW_PHONE);
+        assertThat(reloaded).isNotNull();
+        assertThat(reloaded.isActive()).isFalse();
+        assertThat(reloaded.getUpdatedAt()).isNotNull();
     }
-    @AfterAll
-    void clear() {
-    	oldPN = null;
-    	newPN = null;
+
+    @Test
+    void getAll_returnsOnlyClientsOrderedById() {
+        Account first = client("Kae", "Yukawa", "1111111111", "yukawa@greenmail.io", true);
+        Account second = client("Hannah", "Waddingham", "2222222222", "waddingham@greenmail.io", true);
+        Account anotherAdmin = new Account("Ella", "Hughes", "3333333333", "hughes@greenmail.io",
+                LocalDate.of(1995, Month.JUNE, 13), "pass3", true);
+        anotherAdmin.addRole(Role.ADMIN);
+
+        accountDAO.saveAccount(first);
+        accountDAO.saveAccount(second);
+        accountDAO.saveAccount(anotherAdmin);
+        flushAndClear();
+
+        List<Account> clients = accountDAO.getAll();
+        assertThat(clients)
+                .extracting(Account::getId)
+                .containsExactly(first.getId(), second.getId());
     }
-    
+
+    @Test
+    void duplicatePhone_throwsPersistenceExceptionOnFlush() {
+        Account duplicate = client("Dup", "User", OLD_PHONE, "dup@greenmail.io", true);
+
+        assertThatExceptionOfType(PersistenceException.class).isThrownBy(() -> {
+            accountDAO.saveAccount(duplicate);
+            entityManager.flush();
+        });
+    }
+
+    @Test
+    void batchUpdateDetachedAccounts_activatesAndUpdatesTimestamp() {
+        List<Account> disabled = Arrays.asList(
+                client("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", false),
+                client("Kae", "Yukawa", "1111111111", "yukawa@greenmail.io", false),
+                client("Hannah", "Waddingham", "2222222222", "waddingham@greenmail.io", false),
+                client("Ella", "Hughes", "3333333333", "hughes@greenmail.io", false)
+        );
+        disabled.forEach(accountDAO::saveAccount);
+        flushAndClear();
+
+        entityManager.createNativeQuery(
+                "UPDATE {h-schema}accounts SET updated_at = :ts WHERE is_active = false")
+                .setParameter("ts", OffsetDateTime.now().minusMinutes(5L))
+                .executeUpdate();
+        flushAndClear();
+
+        OffsetDateTime threshold = OffsetDateTime.now().minusMinutes(1L);
+        List<Account> locked = accountDAO.getByTime(false, threshold);
+        assertThat(locked).hasSize(4);
+
+        flushAndClear();
+
+        accountDAO.batchUpdate(locked);
+        flushAndClear();
+
+        assertThat(accountDAO.getByTime(false, threshold)).isEmpty();
+        assertThat(accountDAO.getAll())
+                .hasSize(4)
+                .allMatch(Account::isActive)
+                .allMatch(acc -> acc.getUpdatedAt() != null);
+    }
+
+    private Account client(String name, String surname, String phone, String email, boolean active) {
+        Account acc = new Account(name, surname, phone, email,
+                LocalDate.of(1990, Month.JANUARY, 1), "secret", active);
+        acc.addRole(Role.CLIENT);
+        return acc;
+    }
+
+    private void flushAndClear() {
+        entityManager.flush();
+        entityManager.clear();
+    }
 }

@@ -73,6 +73,7 @@ import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
 import com.github.irybov.bankdemomvc.misc.Action;
 import com.github.irybov.bankdemomvc.misc.EmitterPayload;
+import com.github.irybov.bankdemomvc.misc.SseNotificationRegistry;
 import com.github.irybov.bankdemomvc.service.AccountService;
 import com.github.irybov.bankdemomvc.service.BillService;
 import com.github.irybov.bankdemomvc.service.OperationService;
@@ -104,11 +105,11 @@ public class BankController extends BaseController {
 	private RestTemplate restTemplate;
 	
 	private final Executor executorService;
-	public BankController(Executor executorService) {
+	private final SseNotificationRegistry registry;
+	public BankController(Executor executorService, SseNotificationRegistry registry) {
 		this.executorService = executorService;
+		this.registry = registry;
 	}
-
-	private Map<String, SseEmitter> emitters = new ConcurrentHashMap<>();
 	
 	@Value("${external.payment-service}")
 	private String externalURL;
@@ -120,7 +121,7 @@ public class BankController extends BaseController {
 		final String SLASH = FileSystems.getDefault().getSeparator();
 		final String PATH = System.getProperty("user.dir") + SLASH + "files";
 		File dir = new File(PATH);
-		if(!dir.exists()) {new File(PATH).mkdir();}		
+		if(!dir.exists()) new File(PATH).mkdir();	
 		File file = new File(PATH + SLASH + "currencies.txt");
 		
 //		if(file.exists() & file.length() > 2) {			
@@ -356,14 +357,11 @@ public class BankController extends BaseController {
 		case TRANSFER:						
 //			try {
 				operation = operationService.transfer
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, 
-						"Demo");
+				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, "Demo");
 				billService.transfer(operation);
 				log.info("{} has been sent from {} to bill ", params.get("amount"), id, target);
 
-				executorService.execute(() -> {
-					activateEmitter(operation.getRecipient(), operation.getAmount());
-				});
+				executorService.execute(() -> {activateEmitter(operation.getRecipient(), operation.getAmount());});
 //			}
 //			catch (PaymentException exc) {
 /*				log.warn(exc.getMessage(), exc);
@@ -481,10 +479,7 @@ public class BankController extends BaseController {
 			log.warn(exc.getMessage(), exc);
 			return new ResponseEntity<String>(exc.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
 		}
-		
-		executorService.execute(() -> {
-			activateEmitter(dto.getRecipient(), dto.getAmount());
-		});
+		executorService.execute(() -> {activateEmitter(dto.getRecipient(), dto.getAmount());});
 		
 //		return new ResponseEntity<String>("Successfully recieved", HttpStatus.OK);
 		return ResponseEntity.ok().body(new String("Successfully received"));
@@ -492,51 +487,19 @@ public class BankController extends BaseController {
 	
 	@ApiIgnore
 	@PreAuthorize("hasRole('CLIENT')")
-	@GetMapping(path = "/bills/notify")
-//	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-//	@ResponseBody
-	public SseEmitter registerEmitter(HttpServletResponse response) {
-		
-		String phone = authentication().getName();
-		SseEmitter emitter;
-//		HttpStatus status;
-		if(emitters.containsKey(phone)) {
-			emitter = emitters.get(phone);
-//			response.setStatus(HttpServletResponse.SC_OK);
-//			status = HttpStatus.OK;
-		}
-		else {
-			emitter = new SseEmitter(0L);
-			emitters.putIfAbsent(phone, emitter);				
-//			response.setStatus(HttpServletResponse.SC_CREATED);
-//			status = HttpStatus.CREATED;
-		}
-		emitter.onCompletion(()-> emitters.remove(phone, emitter));
-		emitter.onTimeout(()-> emitters.remove(phone, emitter));
-		emitter.onError((e)-> emitters.remove(phone, emitter));
-//		response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
-//		response.setStatus(HttpServletResponse.SC_OK);
-		return emitter;
-	}
-	private void activateEmitter(int id, double amount) {
-
-		BillResponse bill = billService.getBillDTO(id);
-		String phone = bill.getOwner().getPhone();
-		
-		if(emitters.containsKey(phone)) {
-			SseEmitter emitter = emitters.get(phone);
-			try {
-				String load = mapper.writeValueAsString(new EmitterPayload(id, amount));
-				emitter.send(load);
-//				emitter.send(load, MediaType.TEXT_EVENT_STREAM);
-//				emitter.complete();
-			}
-			catch (Exception exc) {
-				log.warn(exc.getMessage(), exc);
-				emitter.completeWithError(exc);
-			}
-		}
-	}
+	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+	public SseEmitter registerEmitter() {return registry.register(authentication().getName());}
+	
+    private void activateEmitter(int id, double amount) {
+        try {
+            BillResponse bill = billService.getBillDTO(id);
+            String phone = bill.getOwner().getPhone();
+            String payload = mapper.writeValueAsString(new EmitterPayload(id, amount));
+            registry.send(phone, payload);
+        } catch (Exception exc) {
+            log.warn(exc.getMessage(), exc);
+        }
+    }
 	
 	@ApiOperation("Returns password's change html-page")
 	@PreAuthorize("hasRole('CLIENT') or hasRole('ADMIN')")

@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -71,6 +72,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
@@ -85,6 +87,7 @@ import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
+import com.github.irybov.bankdemomvc.misc.SseNotificationRegistry;
 import com.github.irybov.bankdemomvc.security.AccountDetailsService;
 import com.github.irybov.bankdemomvc.service.AccountService;
 import com.github.irybov.bankdemomvc.service.BillService;
@@ -112,6 +115,8 @@ class BankControllerTest {
 	private ObjectMapper mapper;
 	@MockBean
 	private Executor executorService;
+	@MockBean
+	private SseNotificationRegistry registry;
 	@MockBean
 	private RestTemplate restTemplate;
 	
@@ -163,6 +168,18 @@ class BankControllerTest {
 	@BeforeEach
 	void set_up() {
 		phone = authentication().getName();		
+	}
+	
+	@Test
+	void notifyRegistersEmitterForAuthenticatedPhone() throws Exception {
+		
+	    when(registry.register("4444444444")).thenReturn(new SseEmitter(1_000L));
+
+	    mockMVC.perform(get("/bills/notify")
+	                    .accept(MediaType.TEXT_EVENT_STREAM))
+	            .andExpect(request().asyncStarted());
+
+	    verify(registry).register("4444444444");
 	}
 	
 	@Test

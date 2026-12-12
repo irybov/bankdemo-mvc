@@ -1,11 +1,18 @@
 package com.github.irybov.bankdemomvc.jpa;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -16,6 +23,7 @@ import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.irybov.bankdemomvc.entity.Account;
@@ -72,6 +80,48 @@ class BillJPATest {
 		
 		bills = billJPA.findByOwnerId(4);
 		assertThat(bills.size()).isEqualTo(0);
+	}
+	
+	@Test
+	void findByIdForUpdateBlocksSecondTransaction() throws Exception {
+		int id = bill.getId();
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+//		ExecutorService pool = Executors.newSingleThreadExecutor();
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		TransactionTemplate requiresNew = new TransactionTemplate(template.getTransactionManager());
+		requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+		try {
+			Future<?> holder = pool.submit(() -> requiresNew.executeWithoutResult(status -> {
+				assertThat(billJPA.findByIdForUpdate(id)).isPresent();
+				locked.countDown();
+				try {
+					assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new RuntimeException(e);
+				}
+			}));
+
+			assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+
+			Future<?> waiter = pool.submit(() -> requiresNew.executeWithoutResult(status ->
+					assertThat(billJPA.findByIdForUpdate(id)).isPresent()
+			));
+
+			assertThatThrownBy(() -> waiter.get(250, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+
+			release.countDown();
+			holder.get(5, TimeUnit.SECONDS);
+			waiter.get(5, TimeUnit.SECONDS);
+		}
+		finally {
+			release.countDown();
+			pool.shutdownNow();
+		}
 	}
 
     @AfterAll

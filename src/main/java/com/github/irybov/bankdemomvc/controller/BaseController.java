@@ -20,8 +20,6 @@ abstract class BaseController {
 	@Autowired
 	ObjectMapper mapper;
 
-	Authentication authentication() {
-		return SecurityContextHolder.getContext().getAuthentication();
-	}
+	Authentication authentication() {return SecurityContextHolder.getContext().getAuthentication();}
 	
 }

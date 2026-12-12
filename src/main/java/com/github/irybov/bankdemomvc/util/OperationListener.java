@@ -19,5 +19,17 @@ public class OperationListener {
 	public void handle(OperationEvent event) {
 		operationService.save(event.getOperation());
 	}
-
+/*
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void onCommitted(OperationEvent event) {
+	    executorService.execute(() -> {
+	        try {
+	            Operation op = event.getOperation();
+	            String payload = mapper.writeValueAsString(new EmitterPayload(op.getRecipient(), op.getAmount()));
+	            registry.send(event.getPhone(), "external-transfer", payload);
+	        }
+	        catch (Exception exc) {log.warn(exc.getMessage(), exc);}
+	    });
+	}
+*/
 }

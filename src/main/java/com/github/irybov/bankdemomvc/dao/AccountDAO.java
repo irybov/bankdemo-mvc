@@ -25,8 +25,8 @@ public class AccountDAO {
 	}
 	
 	public void updateAccount(Account account) {
-		if(entityManager.contains(account)) entityManager.merge(account);
-		else saveAccount(account);
+	    if (account.getId() == null) entityManager.persist(account);
+	    else entityManager.merge(account);
 	}
 	
 	public void deleteAccount(Account account) {
@@ -88,10 +88,14 @@ public class AccountDAO {
 	}
 	
 	public void batchUpdate(List<Account> accounts) {
+	    if (accounts.isEmpty()) return;
 		final int count = accounts.size();
 		entityManager.unwrap(Session.class).setJdbcBatchSize(count);
 		
-		for(int i = 0; i < count; i++) {accounts.get(i).setActive(true);}
+		for(Account account : accounts) {
+			account.setActive(true);
+			entityManager.merge(account);
+		}
 	}
 	
 }

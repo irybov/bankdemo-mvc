@@ -163,24 +163,36 @@ $(document).ready(function(){
 		connect();
     })();*/
 	
-	let eventSource = new EventSource('/bankdemo/bills/notify');
-	eventSource.onopen = function(error) {
-		alert('Start recieving data = ' + this.readyState);
-	};
-	eventSource.onmessage = function(event) {
-		let json = JSON.parse(event.data);
-		let cell = '#balance'+json.id;
-		let total = parseFloat($(cell).html(), 2) + json.income;
-		$(cell).text(total.toFixed(2));
-		alert('+ ' + json.income);
-	};
-	eventSource.onerror = function(error) {
-		alert('Connection is down = ' + this.readyState);
-	};
+    const notifyUrl = /*[[@{/bills/notify}]]*/ '/bankdemo/bills/notify';
+    const eventSource = new EventSource(notifyUrl);
 
-	$(window).on("beforeunload", function(){
-//		xhr.abort();
-		eventSource.close();
-	});
+    eventSource.onmessage = function (event) {
+        const json = JSON.parse(event.data);
+        const $cell = $('#balance' + json.id);
+        if (!$cell.length) return;
+        
+/*        const balance = Number(json.balance);
+        if (Number.isFinite(balance)) {
+            $cell.text(balance.toFixed(2));
+        }*/
+
+        const currentCents = Math.round(parseAmount($cell.text()) * 100);
+        const incomeCents = Math.round(Number(json.income) * 100);
+        $cell.text(((currentCents + incomeCents) / 100).toFixed(2));
+    };
+
+    eventSource.onerror = function () {
+        if (eventSource.readyState === EventSource.CLOSED) console.warn('SSE closed');
+    };
+
+    $(window).on('pagehide', function () {
+        eventSource.close();
+    });
+
+    function parseAmount(raw) {
+        const normalized = String(raw).replace(/\s+/g, '').replace(',', '.');
+        const value = Number.parseFloat(normalized);
+        return Number.isFinite(value) ? value : 0;
+    }
 	
 });

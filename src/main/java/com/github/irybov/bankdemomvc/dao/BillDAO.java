@@ -3,6 +3,7 @@ package com.github.irybov.bankdemomvc.dao;
 import java.util.List;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -60,6 +61,10 @@ public class BillDAO {
 		return entityManager.createQuery("SELECT b FROM Bill b WHERE b.owner.id=:id", Bill.class)
 							.setParameter("id", id)
 							.getResultList();
+	}
+	
+	public Bill getBillForUpdate(int id) {
+	    return entityManager.find(Bill.class, id, LockModeType.PESSIMISTIC_WRITE);
 	}
 	
 }

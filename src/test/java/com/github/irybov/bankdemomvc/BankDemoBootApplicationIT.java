@@ -1,5 +1,6 @@
 package com.github.irybov.bankdemomvc;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.hamcrest.CoreMatchers.any;
@@ -9,6 +10,9 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -22,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -40,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 
 import javax.mail.internet.MimeMessage;
+import javax.persistence.EntityNotFoundException;
 
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
@@ -60,19 +66,29 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.crypto.bcrypt.BCrypt;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.session.HttpSessionDestroyedEvent;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -90,21 +106,29 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.irybov.bankdemomvc.controller.AuthController;
 import com.github.irybov.bankdemomvc.controller.dto.AccountRequest;
 import com.github.irybov.bankdemomvc.controller.dto.AccountResponse;
+import com.github.irybov.bankdemomvc.controller.dto.BillResponse;
 import com.github.irybov.bankdemomvc.controller.dto.OperationRequest;
 import com.github.irybov.bankdemomvc.controller.dto.PasswordRequest;
 import com.github.irybov.bankdemomvc.dao.AccountDAO;
 import com.github.irybov.bankdemomvc.entity.Account;
+import com.github.irybov.bankdemomvc.entity.Operation;
+import com.github.irybov.bankdemomvc.exception.PaymentException;
 import com.github.irybov.bankdemomvc.jpa.AccountJPA;
+import com.github.irybov.bankdemomvc.misc.ImplMode;
+import com.github.irybov.bankdemomvc.misc.SseNotificationRegistry;
 import com.github.irybov.bankdemomvc.security.AccountDetailsService;
 import com.github.irybov.bankdemomvc.security.LoginListener;
 import com.github.irybov.bankdemomvc.security.UnlockService;
 import com.github.irybov.bankdemomvc.service.AccountService;
 import com.github.irybov.bankdemomvc.service.AccountServiceDAO;
 import com.github.irybov.bankdemomvc.service.AccountServiceJPA;
+import com.github.irybov.bankdemomvc.service.BillService;
 import com.github.irybov.bankdemomvc.service.BillServiceDAO;
 import com.github.irybov.bankdemomvc.service.BillServiceJPA;
+import com.github.irybov.bankdemomvc.service.OperationService;
 import com.github.irybov.bankdemomvc.service.OperationServiceDAO;
 import com.github.irybov.bankdemomvc.service.OperationServiceJPA;
+import com.github.irybov.bankdemomvc.util.ActiveImpl;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
@@ -123,6 +147,9 @@ public class BankDemoBootApplicationIT {
 	@Autowired
 	private MockMvc mockMVC;
 	
+    @Autowired
+    private ApplicationContext context;
+	
 	private static WireMockServer wireMockServer;
 	@Value("${external.payment-service}")
 	private static String externalURL;
@@ -134,14 +161,10 @@ public class BankDemoBootApplicationIT {
 	    WireMock.configureFor(externalURL, 4567);
 	}
 	
-	private Authentication authentication() {
-		return SecurityContextHolder.getContext().getAuthentication();
-	}
+	private Authentication authentication() {return SecurityContextHolder.getContext().getAuthentication();}
 
 	@Test
-	void contextLoads(ApplicationContext context) {
-		assertThat(context).isNotNull();
-	}
+	void contextLoads(ApplicationContext context) {assertThat(context).isNotNull();}
 	
     @Nested
     class ActuatorAccessIT{
@@ -257,8 +280,6 @@ public class BankDemoBootApplicationIT {
 		@Autowired
 		private AccountDAO dao;
 		
-	    @Autowired
-	    ApplicationContext context;
 	    private Map<String, AccountRequest> accounts = new ConcurrentReferenceHashMap<>();
 	    @Autowired
 	    private Cache<String, String> cache;
@@ -276,6 +297,12 @@ public class BankDemoBootApplicationIT {
 		GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP)
 		        .withConfiguration(GreenMailConfiguration.aConfig().withUser("irybov", "bankdemo"))
 		        .withPerMethodLifecycle(false);
+		
+		@Test
+		void httpSessionEventPublisherBeanIsRegistered() {
+			assertThat(context.getBeanNamesForType(HttpSessionEventPublisher.class)).hasSize(1);
+			assertThatCode(() -> context.getBean(HttpSessionEventPublisher.class)).doesNotThrowAnyException();
+		}
 		
 		private static final String PHONE = "0000000000";				
 		private void hashPassword() {
@@ -867,6 +894,94 @@ public class BankDemoBootApplicationIT {
 		@Value("${external.payment-service}")
 		private String externalURL;
 		
+	    @Autowired
+	    private SseNotificationRegistry registry;
+	    
+	    @Autowired
+	    private ApplicationEventPublisher eventPublisher;
+
+	    @Test
+	    void sessionDestroyedCompletesOpenEmitter() throws Exception {
+	        MvcResult mvcResult = mockMVC.perform(get("/bills/notify")
+	                        .accept(MediaType.TEXT_EVENT_STREAM))
+	                .andExpect(request().asyncStarted())
+	                .andReturn();
+
+	    	MockHttpSession session = new MockHttpSession();
+	    	Authentication auth = new UsernamePasswordAuthenticationToken(
+	    	        "1111111111",
+	    	        "N/A",
+	    	        AuthorityUtils.createAuthorityList("ROLE_CLIENT")
+	    	);
+	    	session.setAttribute(
+	    	        HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+	    	        new SecurityContextImpl(auth)
+	    	);
+
+	        eventPublisher.publishEvent(new HttpSessionDestroyedEvent(session));
+	        
+	        mvcResult.getAsyncResult(3_000L);
+
+	        mockMVC.perform(asyncDispatch(mvcResult))
+	                .andExpect(status().isOk());
+
+	        registry.send("1111111111", "{\"recipient\":1,\"amount\":50.0}");
+	        assertThat(mvcResult.getResponse().getContentAsString()).isEmpty();
+	    }
+
+	    @WithAnonymousUser
+	    @Test
+	    void invalidSessionRedirectsToLogin() throws Exception {
+	    	mockMVC.perform(get("/bills/notify")
+	                        .with(request -> {
+	                            request.setRequestedSessionId("dead-session-id");
+	                            request.setRequestedSessionIdValid(false);
+	                            return request;
+	                        }))
+	                .andExpect(status().is3xxRedirection())
+	                .andExpect(redirectedUrl("/login?invalid-session=true"));
+	    }
+	    
+	    @Test
+	    void logoutInvalidatesSessionAndRedirectsHome() throws Exception {
+	        MockHttpSession session = new MockHttpSession();
+	        Authentication auth = new UsernamePasswordAuthenticationToken(
+	                "1111111111",
+	                "N/A",
+	                AuthorityUtils.createAuthorityList("ROLE_CLIENT")
+	        );
+	        session.setAttribute(
+	                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+	                new SecurityContextImpl(auth)
+	        );
+
+	        mockMVC.perform(post("/logout")
+	                        .session(session)
+	                        .with(csrf()))
+	                .andExpect(status().is3xxRedirection())
+	                .andExpect(redirectedUrl("/home?logout=true"))
+	                .andExpect(cookie().maxAge("JSESSIONID", 0));
+
+	        assertThat(session.isInvalid()).isTrue();
+	    }
+
+	    @Transactional(rollbackFor = PaymentException.class)
+	    @Test
+	    void authenticatedClientReceivesSsePayloadWithoutEventName() throws Exception {
+	        MvcResult mvcResult = mockMVC.perform(get("/bills/notify")
+	                        .accept(MediaType.TEXT_EVENT_STREAM))
+	                .andExpect(request().asyncStarted())
+	                .andReturn();
+
+	        registry.send("1111111111", "{\"id\":1,\"income\":50.0}");
+	        registry.complete("1111111111");
+
+	        mockMVC.perform(asyncDispatch(mvcResult))
+	                .andExpect(status().isOk())
+	                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+	                .andExpect(content().string(containsString("data:{\"id\":1,\"income\":50.0}")));
+	    }
+		
 		@Test
 		void can_get_client_html() throws Exception {
 			
@@ -1283,7 +1398,7 @@ public class BankDemoBootApplicationIT {
 													.content(mapper.writeValueAsString(dto))
 							)
 				.andExpect(status().isBadRequest())
-				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
+				.andExpect(content().string(containsString("Amount of money should be at least 0.01")));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
@@ -1308,7 +1423,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "withdraw"))
 				.andExpect(model().attribute("balance", "10.00"))
-				.andExpect(model().attribute("message", "Not enough money to complete operation"))
+				.andExpect(model().attribute("message", "Not enough money on bill 1"))
 				.andExpect(view().name("bill/payment"));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
@@ -1324,7 +1439,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "external"))
 				.andExpect(model().attribute("balance", "10.00"))
-				.andExpect(model().attribute("message", "Not enough money to complete operation"))
+				.andExpect(model().attribute("message", "Not enough money on bill 1"))
 				.andExpect(view().name("bill/external"));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
@@ -1334,14 +1449,8 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void same_bill_id_exception() throws Exception {
 			
-			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
-					.willReturn(WireMock.aResponse()
-					.withStatus(HttpStatus.OK_200)
-					.withBody("Data has been verified")));
-			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
 				    			.param("recipient", "1")
-//							    .param("id", "1")
 							    .param("action", "transfer")
 							    .param("balance", "10.00")
 							    .param("amount", "10.00")
@@ -1353,33 +1462,37 @@ public class BankDemoBootApplicationIT {
 			.andExpect(model().attribute("balance", "10.00"))
 			.andExpect(model().attribute("message", "Source and target bills should not be the same"))
 			.andExpect(view().name("bill/transfer"));
-			
+		}
+		
+		@Test
+		void external_same_bill_number_allowed() throws Exception {
+			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
+					.willReturn(WireMock.aResponse()
+							.withStatus(HttpStatus.OK_200)
+							.withBody("Data has been verified")));
+
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-//								.param("id", "1")
-							    .param("action", "external")
-							    .param("balance", "10.00")
-							    .param("amount", "5.00")
-							    .param("bank", "Penkov")
-							    .param("recipient", "1")
-			)
-			.andExpect(status().isInternalServerError())
-			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 1))
-			.andExpect(model().attribute("action", "external"))
-			.andExpect(model().attribute("balance", "10.00"))
-			.andExpect(model().attribute("message", "Source and target bills should not be the same"))
-			.andExpect(view().name("bill/external"));
-			
-			OperationRequest dto = new OperationRequest(777, 777, "SEA", 0.01, "Demo");
-			mockMVC.perform(post("/bills/external").header("Origin", externalURL)
-													.contentType(MediaType.APPLICATION_JSON)
-													.content(mapper.writeValueAsString(dto))
-							)
-				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString("Source and target bills should not be the same")));
-			
-			wireMockServer.verify(WireMock.exactly(1), 
+							.param("action", "external")
+							.param("balance", "10.00")
+							.param("amount", "5.00")
+							.param("bank", "Penkov")
+							.param("recipient", "1"))
+					.andExpect(status().is3xxRedirection());
+
+			OperationRequest dto = new OperationRequest(1, 1, "USD", 0.01, "Demo");
+			mockMVC.perform(post("/bills/external")
+							.header("Origin", externalURL)
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(mapper.writeValueAsString(dto)))
+					.andExpect(status().isOk())
+					.andExpect(content().string(containsString("Successfully received")));
+
+			wireMockServer.verify(WireMock.exactly(1),
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
+
+			BillService billService = (BillService) context.getBean("billServiceAlias");
+			BillResponse updated = billService.getBillDTO(1);
+			assertThat(updated.getBalance()).isEqualByComparingTo("5.01");
 		}
 		
 		@Test
@@ -1402,7 +1515,7 @@ public class BankDemoBootApplicationIT {
 					.andExpect(model().attribute("id", 1))
 					.andExpect(model().attribute("action", "transfer"))
 					.andExpect(model().attribute("balance", "10.00"))
-					.andExpect(model().attribute("message", "Wrong currency type of the target bill"))
+					.andExpect(model().attribute("message", "Wrong currency type of the bill 3"))
 					.andExpect(view().name("bill/transfer"));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
@@ -1427,7 +1540,7 @@ public class BankDemoBootApplicationIT {
 													.content(mapper.writeValueAsString(dto))
 							)
 				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString("Wrong currency type of the target bill")));
+				.andExpect(content().string(containsString("Wrong currency type of the bill 2")));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
@@ -1443,9 +1556,9 @@ public class BankDemoBootApplicationIT {
 							)
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString("Sender's bill number should be less than 10 digits length")))
-				.andExpect(content().string(containsString("Recepient's bill number should be positive")))
+				.andExpect(content().string(containsString("Recipient's bill number should be positive")))
 				.andExpect(content().string(containsString("Currency code should be 3 capital characters length")))
-				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
+				.andExpect(content().string(containsString("Amount of money should be at least 0.01")));
 			
 			dto = new OperationRequest(null, null, " ", null, null);
 			mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -1454,7 +1567,7 @@ public class BankDemoBootApplicationIT {
 							)
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString("Sender must not be null")))
-				.andExpect(content().string(containsString("Recepient must not be null")))
+				.andExpect(content().string(containsString("Recipient must not be null")))
 				.andExpect(content().string(containsString("Currency must not be blank")))
 				.andExpect(content().string(containsString("Amount must not be null")))
 				.andExpect(content().string(containsString("Bank name must not be blank")));
@@ -1513,59 +1626,56 @@ public class BankDemoBootApplicationIT {
 	@Nested
 	class MegaControllerIT{
 		
-	    @Autowired
-	    ApplicationContext context;
+		@Autowired
+		private ActiveImpl activeImpl;
+
+		@Value("${bean.service-impl}")
+		private ImplMode initialImpl;
+		
+		@Test
+		void target_beans_exist_for_every_mode() {
+			for (ImplMode mode : ImplMode.values()) {
+				assertThat(context.getBean("accountService" + mode.name())).isInstanceOf(AccountService.class);
+				assertThat(context.getBean("billService" + mode.name())).isInstanceOf(BillService.class);
+				assertThat(context.getBean("operationService" + mode.name())).isInstanceOf(OperationService.class);
+			}
+		}
 		
 		@Test
 		void can_change_implementation() throws Exception {
-
-			AccountDetailsService details = (AccountDetailsService) context.getBean("accountDetailsService");
-			LoginListener listener = (LoginListener) context.getBean("loginListener");
-			UnlockService unlock = (UnlockService) context.getBean("unlockService");
-			
-			String impl = "DAO";			
-			mockMVC.perform(put("/control").with(csrf()).param("impl", impl))
+			mockMVC.perform(put("/control").with(csrf()).param("impl", "DAO"))
 				.andExpect(status().isOk())
 				.andExpect(content()
-					.string(containsString("Services impementation has been switched to " + impl)));			
-			assertThat(context.getBean("accountServiceAlias")).isInstanceOf(AccountServiceDAO.class);
-			assertThat(context.getBean("billServiceAlias")).isInstanceOf(BillServiceDAO.class);
-			assertThat(context.getBean("operationServiceAlias")).isInstanceOf(OperationServiceDAO.class);
-			assertThat(details.getImpl()).isEqualTo("DAO");
-			assertThat(listener.getImpl()).isEqualTo("DAO");
-			assertThat(unlock.getImpl()).isEqualTo("DAO");
+					.string(containsString("Services implementation has been switched to DAO")));
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.DAO);
 
-			impl = "JPA";
-			mockMVC.perform(put("/control").with(csrf()).param("impl", impl))
+			mockMVC.perform(put("/control").with(csrf()).param("impl", "JPA"))
 				.andExpect(status().isOk())
 				.andExpect(content()
-					.string(containsString("Services impementation has been switched to " + impl)));
-			assertThat(context.getBean("accountServiceAlias")).isInstanceOf(AccountServiceJPA.class);
-			assertThat(context.getBean("billServiceAlias")).isInstanceOf(BillServiceJPA.class);
-			assertThat(context.getBean("operationServiceAlias")).isInstanceOf(OperationServiceJPA.class);
-			assertThat(details.getImpl()).isEqualTo("JPA");
-			assertThat(listener.getImpl()).isEqualTo("JPA");
-			assertThat(unlock.getImpl()).isEqualTo("JPA");
+					.string(containsString("Services implementation has been switched to JPA")));
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.JPA);
 		}
-				
+
 		@Test
 		void wrong_implementation_type() throws Exception {
-			
 			String impl = "XXX";
 			mockMVC.perform(put("/control").with(csrf()).param("impl", impl))
 				.andExpect(status().isBadRequest())
 				.andExpect(content()
-				.string(containsString("Wrong implementation type " + impl + " specified, retry")));
+					.string(containsString("Wrong implementation type " + impl + " specified, retry")));
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.JPA);
 		}
-		
+
 		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void credentials_forbidden() throws Exception {
-			
-	        mockMVC.perform(put("/control"))
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/login?invalid-session=true"));
+			mockMVC.perform(put("/control").with(csrf()).param("impl", "DAO"))
+				.andExpect(status().isForbidden());
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.JPA);
 		}
+		
+		@AfterEach
+		void resetImplMode() {activeImpl.set(initialImpl);}
 		
 	}
 	

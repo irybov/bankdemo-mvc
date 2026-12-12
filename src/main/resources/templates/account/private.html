@@ -81,9 +81,7 @@
 
 <p th:text="${message}" class="error" id="message"/>
 
-<script th:inline="javascript">
-    var bills = [[${bills}]];
-</script>
+<script th:inline="javascript">const bills = /*[[${bills}]]*/ []; </script>
 <!-- <form th:action="@{/accounts/show}" method="post">
         <select class="form-control" id="currency" th:name="currency" style="width:auto" required>
             <option value="">Select currency</option>

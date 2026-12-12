@@ -13,7 +13,7 @@
     <appender name="Scribe" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${HOME_LOG}/bankdemoboot-logback-diary.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p %C{1.} [%t] %m%n</Pattern>
+            <Pattern>%d %p %C{1} [%t] %m%n%wEx</Pattern>
         </encoder>
 		<filter class="ch.qos.logback.classic.filter.LevelFilter">
 	        <level>ERROR</level>
@@ -32,8 +32,7 @@
         </filter>  -->       
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- rollover daily and when the file reaches 100 KiloBytes -->
-            <fileNamePattern>${HOME_LOG}/archived/bankdemoboot-logback-diary-%d{yyyy-MM-dd}.%i.log
-            </fileNamePattern>
+            <fileNamePattern>${HOME_LOG}/archived/bankdemoboot-logback-diary-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each archived file, size max 100KB -->
             <maxFileSize>100KB</maxFileSize>
             <!-- total size of all archive files, if total size > 1MB, 
@@ -46,15 +45,14 @@
     <appender name="Watcher" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${HOME_LOG}/bankdemoboot-logback-errors.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p %C{1.} [%t] %m%n</Pattern>
+            <Pattern>%d %p %C{1} [%t] %m%n%wEx</Pattern>
         </encoder>
         <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
           <level>ERROR</level>
         </filter>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- rollover daily and when the file reaches 100 KiloBytes -->
-            <fileNamePattern>${HOME_LOG}/archived/bankdemoboot-logback-errors-%d{yyyy-MM-dd}.%i.log
-            </fileNamePattern>
+            <fileNamePattern>${HOME_LOG}/archived/bankdemoboot-logback-errors-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each archived file, size max 100KB -->
             <maxFileSize>100KB</maxFileSize>
             <!-- total size of all archive files, if total size > 1MB, 
@@ -67,6 +65,7 @@
 
     <root level="INFO">
         <appender-ref ref="Console"/>
+		<appender-ref ref="Watcher"/>
     </root>
     
     <logger name="com.github.irybov.bankdemoboot" level="INFO" additivity="false">

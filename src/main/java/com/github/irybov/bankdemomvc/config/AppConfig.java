@@ -1,6 +1,8 @@
 package com.github.irybov.bankdemomvc.config;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.Executor;
 
 import javax.sql.DataSource;
@@ -21,12 +23,14 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
 import com.github.irybov.bankdemomvc.service.AccountService;
 import com.github.irybov.bankdemomvc.service.BillService;
 import com.github.irybov.bankdemomvc.service.OperationService;
+import com.github.irybov.bankdemomvc.util.ActiveImpl;
 import com.github.irybov.bankdemomvc.validation.AccountValidator;
 
 @PropertySource("classpath:custom.properties")
@@ -47,19 +51,38 @@ public class AppConfig {
 	}*/
 	
     @Bean
-    public AccountService accountServiceAlias(@Value("accountService"+"${bean.service-impl}")
-    String qualifier) {
-        return (AccountService) context.getBean(qualifier);
+    public AccountService accountServiceAlias(ActiveImpl mode) {
+        return routingProxy(AccountService.class, "accountService", mode);
     }
+
     @Bean
-    public BillService billServiceAlias(@Value("billService"+"${bean.service-impl}")
-    String qualifier) {
-        return (BillService) context.getBean(qualifier);
+    public BillService billServiceAlias(ActiveImpl mode) {
+        return routingProxy(BillService.class, "billService", mode);
     }
+
     @Bean
-    public OperationService operationServiceAlias(@Value("operationService"+"${bean.service-impl}")
-    String qualifier) {
-        return (OperationService) context.getBean(qualifier);
+    public OperationService operationServiceAlias(ActiveImpl mode) {
+        return routingProxy(OperationService.class, "operationService", mode);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T routingProxy(Class<T> type, String prefix, ActiveImpl mode) {
+        return (T) Proxy.newProxyInstance(
+            type.getClassLoader(),
+            new Class<?>[] { type },
+            (proxy, method, args) -> {
+                if (method.getDeclaringClass() == Object.class) {
+                    String name = method.getName();
+                    if ("toString".equals(name)) return prefix + "Proxy[" + mode.get() + "]";
+                    if ("hashCode".equals(name)) return System.identityHashCode(proxy);
+                    if ("equals".equals(name)) return args != null && args.length == 1 && proxy == args[0];
+                    return method.invoke(this, args);
+                }
+                Object target = context.getBean(prefix + mode.get().name());
+                try {return method.invoke(target, args);}
+                catch (InvocationTargetException ex) {throw ex.getTargetException();}
+            }
+        );
     }    
     
     @Bean
@@ -92,4 +115,6 @@ public class AppConfig {
                 .build();
     }
     
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {return new HttpSessionEventPublisher();}
 }
