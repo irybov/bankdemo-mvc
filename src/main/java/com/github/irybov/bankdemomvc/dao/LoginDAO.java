@@ -25,10 +25,10 @@ public class LoginDAO {
 		return entityManager.find(LoginFailure.class, id);
 	}
 
-	public List<Login> getByTime(int id, OffsetDateTime createdAt) {
+	public List<LoginFailure> getByTime(int id, OffsetDateTime createdAt) {
 		return entityManager.createQuery
-	("SELECT l FROM Login l WHERE l.account.id=:id AND l.createdAt>:createdAt AND l.event='failure'",
-						Login.class)
+	("SELECT l FROM LoginFailure l WHERE l.account.id=:id AND l.createdAt>:createdAt AND l.event='failure'",
+						LoginFailure.class)
 				.setParameter("id", id)
 				.setParameter("createdAt", createdAt)
 				.getResultList();

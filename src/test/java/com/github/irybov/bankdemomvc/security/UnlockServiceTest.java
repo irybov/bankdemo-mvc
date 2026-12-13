@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -88,7 +89,7 @@ class UnlockServiceTest {
 
         unlockService.unlock();
 
-        verify(accountDAO, never()).batchUpdate(any());
+        verify(accountDAO, never()).batchUpdate(any(), any());
         verifyNoInteractions(accountJPA);
         assertThat(template.isReadOnly()).isFalse();
     }
@@ -103,8 +104,8 @@ class UnlockServiceTest {
 
         unlockService.unlock();
 
-        assertThat(locked).allMatch(Account::isActive);
-        verify(accountJPA).saveAll(locked);
+//        assertThat(locked).allMatch(Account::isActive);
+        verify(accountJPA).batchUnlock(eq(Arrays.asList(null, null, null, null)), any(OffsetDateTime.class));
         verifyNoInteractions(accountDAO);
     }
 
@@ -118,7 +119,7 @@ class UnlockServiceTest {
 
         unlockService.unlock();
 
-        verify(accountDAO).batchUpdate(locked);
+        verify(accountDAO).batchUpdate(locked, Arrays.asList(null, null, null, null));
         verifyNoInteractions(accountJPA);
     }
 

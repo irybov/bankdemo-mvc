@@ -140,7 +140,7 @@ public class AuthController extends BaseController {
 			model.addAttribute("message", exc.getMessage());
 			return "auth/register";
 		}
-		pendingAccountsCache.asMap().putIfAbsent(key, accountRequest);
+		if (key != null) pendingAccountsCache.asMap().putIfAbsent(key, accountRequest);
 		return "auth/info";
 /*		
 		try {

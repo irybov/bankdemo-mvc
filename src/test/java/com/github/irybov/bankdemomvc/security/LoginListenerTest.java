@@ -90,7 +90,7 @@ class LoginListenerTest {
         when(accountJPA.findByPhone("4444444444")).thenReturn(Optional.of(account));
         when(loginJPA.saveAndFlush(any(LoginFailure.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(loginJPA.findByAccountIdAndCreatedAtIsAfter(eq(42), any(OffsetDateTime.class)))
+        when(loginJPA.findRecentFailures(eq(42), any(OffsetDateTime.class)))
                 .thenReturn(Arrays.asList(
                         LoginFailure.builder().build(),
                         LoginFailure.builder().build(),
@@ -148,7 +148,7 @@ class LoginListenerTest {
         when(accountJPA.findByPhone("4444444444")).thenReturn(Optional.of(account));
         when(loginJPA.saveAndFlush(any(LoginFailure.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(loginJPA.findByAccountIdAndCreatedAtIsAfter(eq(42), any(OffsetDateTime.class)))
+        when(loginJPA.findRecentFailures(eq(42), any(OffsetDateTime.class)))
                 .thenReturn(Arrays.asList(
                         LoginFailure.builder().build(),
                         LoginFailure.builder().build()

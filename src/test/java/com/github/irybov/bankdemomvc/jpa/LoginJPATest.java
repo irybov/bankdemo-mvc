@@ -39,9 +39,9 @@ class LoginJPATest {
     @BeforeEach
     void setUp() {
         loginJPA.deleteAllInBatch();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
 
         account = accountJPA.saveAndFlush(new Account(
                 "Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io",
@@ -75,10 +75,9 @@ class LoginJPATest {
         }
         flushAndClear();
 
-        List<? extends Login> recent =
-                loginJPA.findByAccountIdAndCreatedAtIsAfter(account.getId(), now.minusHours(1L));
+        List<LoginFailure> recent =loginJPA.findRecentFailures(account.getId(), now.minusHours(1L));
         assertThat((List<? extends Login>) recent).hasSize(3);
-        assertThat((List<? extends Login>) recent).allMatch(item -> item instanceof LoginFailure);
+//        assertThat((List<? extends Login>) recent).allMatch(item -> item instanceof LoginFailure);
     }
 
     private void flushAndClear() {

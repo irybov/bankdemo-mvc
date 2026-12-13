@@ -29,11 +29,12 @@ public class AccountDAO {
 	    if (account.getId() == null) entityManager.persist(account);
 	    else entityManager.merge(account);
 	}
-	
+/*	
 	public void deleteAccount(Account account) {
-		entityManager.remove(account);
+//		entityManager.remove(account);
+		entityManager.remove(entityManager.contains(account) ? account : entityManager.merge(account));
 	}
-
+*/
 	public Account getAccount(String phone) {
 		return entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
@@ -88,15 +89,12 @@ public class AccountDAO {
 				.getResultList();
 	}
 	
-	public void batchUpdate(List<Account> accounts) {
+	public void batchUpdate(List<Account> accounts, List<Integer> ids) {
 	    if (accounts.isEmpty()) return;
-		final int count = accounts.size();
-		entityManager.unwrap(Session.class).setJdbcBatchSize(count);
-		
-		for(Account account : accounts) {
-			account.setActive(true);
-			entityManager.merge(account);
-		}
+	    entityManager.createQuery("UPDATE Account a SET a.isActive = true, a.updatedAt = :updatedAt WHERE a.id IN :ids")
+	            .setParameter("updatedAt", OffsetDateTime.now())
+	            .setParameter("ids", ids)
+	            .executeUpdate();
 	}
 	
 }

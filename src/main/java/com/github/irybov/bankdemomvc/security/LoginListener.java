@@ -96,8 +96,12 @@ public class LoginListener {
 
         ImplMode mode = activeImpl.get();
         Account account = null;
-        if (token.getPrincipal() instanceof String) {
-            account = loadAccount((String) token.getPrincipal(), mode);
+        Object principal = token.getPrincipal();
+        if (principal instanceof String) {
+            account = loadAccount((String) principal, mode);
+        }
+        else if (principal instanceof AccountDetails) {
+            account = ((AccountDetails) principal).getAccount();
         }
 
         if (event instanceof AuthenticationFailureBadCredentialsEvent) {
@@ -111,7 +115,8 @@ public class LoginListener {
             if (account != null && failure != null && failure.getAccount() != null) {
                 lockAccount(account, failure.getAccount().getId(), mode);
             }
-        } else if (event instanceof AuthenticationSuccessEvent) {
+        }
+        else if (event instanceof AuthenticationSuccessEvent) {
             LoginSuccess entry = LoginSuccess.builder()
                     .account(account)
                     .sourceIp(sourceIp)
@@ -126,7 +131,8 @@ public class LoginListener {
         Account found = readTx.<Account>execute(status -> {
             if (mode == ImplMode.JPA) {
                 return accountJPA.findByPhone(phone).orElse(null);
-            } else if (mode == ImplMode.DAO) {
+            }
+            else if (mode == ImplMode.DAO) {
                 return accountDAO.getAccount(phone);
             }
             return null;
@@ -141,7 +147,8 @@ public class LoginListener {
         return writeTx.<Login>execute(status -> {
             if (mode == ImplMode.JPA) {
                 return loginJPA.saveAndFlush(entry);
-            } else if (mode == ImplMode.DAO) {
+            }
+            else if (mode == ImplMode.DAO) {
                 return loginDAO.saveLogin(entry);
             }
             return null;
@@ -152,7 +159,8 @@ public class LoginListener {
         writeTx.executeWithoutResult(status -> {
             if (mode == ImplMode.JPA) {
                 loginJPA.saveAndFlush(entry);
-            } else if (mode == ImplMode.DAO) {
+            }
+            else if (mode == ImplMode.DAO) {
                 loginDAO.saveLogin(entry);
             }
         });
@@ -160,13 +168,14 @@ public class LoginListener {
 
     private void lockAccount(Account account, int id, ImplMode mode) {
         OffsetDateTime threshold = LoginPolicy.failureWindowStart(OffsetDateTime.now());
-        List<? extends Login> failures = readTx.<List<? extends Login>>execute(status -> {
+        List<LoginFailure> failures = readTx.<List<LoginFailure>>execute(status -> {
             if (mode == ImplMode.JPA) {
-                return loginJPA.findByAccountIdAndCreatedAtIsAfter(id, threshold);
-            } else if (mode == ImplMode.DAO) {
+                return loginJPA.findRecentFailures(id, threshold);
+            }
+            else if (mode == ImplMode.DAO) {
                 return loginDAO.getByTime(id, threshold);
             }
-            return Collections.<Login>emptyList();
+            return Collections.<LoginFailure>emptyList();
         });
 
         if (LoginPolicy.shouldLock(failures)) {
@@ -174,7 +183,8 @@ public class LoginListener {
             writeTx.executeWithoutResult(status -> {
                 if (mode == ImplMode.JPA) {
                     accountJPA.save(account);
-                } else if (mode == ImplMode.DAO) {
+                }
+                else if (mode == ImplMode.DAO) {
                     accountDAO.updateAccount(account);
                 }
             });

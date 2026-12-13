@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.github.irybov.bankdemomvc.entity.Account;
 
@@ -23,5 +25,9 @@ public interface AccountJPA extends JpaRepository<Account, Integer> {
 	Optional<Account> getWithBills(String phone);
 	
 	List<Account> findByIsActiveAndUpdatedAtIsBefore(boolean isActive, OffsetDateTime updatedAt);
+	
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE Account a SET a.isActive = true, a.updatedAt = :updatedAt WHERE a.id IN :ids")
+	void batchUnlock(@Param("ids") List<Integer> ids, @Param("updatedAt") OffsetDateTime updatedAt);
 	
 }

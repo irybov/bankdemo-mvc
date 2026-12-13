@@ -82,12 +82,15 @@ public class UnlockService {
         if (!UnlockPolicy.hasAccountsToUnlock(locked)) return;
 
         List<Account> accounts = new ArrayList<>(locked);
+        OffsetDateTime now = OffsetDateTime.now();
+        List<Integer> ids = accounts.stream().map(Account::getId).toList();
+        
         writeTx.executeWithoutResult(status -> {
             if (mode == ImplMode.JPA) {
-                accounts.forEach(account -> account.setActive(true));
-                jpa.saveAll(accounts);
-            } else if (mode == ImplMode.DAO) {
-                dao.batchUpdate(accounts);
+            	jpa.batchUnlock(ids, now);
+            }
+            else if (mode == ImplMode.DAO) {
+                dao.batchUpdate(accounts, ids);
             }
         });
     }

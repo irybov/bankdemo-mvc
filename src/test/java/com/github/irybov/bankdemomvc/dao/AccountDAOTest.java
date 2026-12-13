@@ -141,11 +141,12 @@ class AccountDAOTest {
 
         OffsetDateTime threshold = OffsetDateTime.now().minusMinutes(1L);
         List<Account> locked = accountDAO.getByTime(false, threshold);
+        List<Integer> ids = locked.stream().map(Account::getId).toList();
         assertThat(locked).hasSize(4);
 
         flushAndClear();
 
-        accountDAO.batchUpdate(locked);
+        accountDAO.batchUpdate(locked, ids);
         flushAndClear();
 
         assertThat(accountDAO.getByTime(false, threshold)).isEmpty();

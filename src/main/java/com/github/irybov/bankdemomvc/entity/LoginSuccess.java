@@ -13,6 +13,4 @@ import lombok.experimental.SuperBuilder;
 @Entity
 @DiscriminatorValue(value = "success")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class LoginSuccess extends Login {
-
-}
+public class LoginSuccess extends Login {}

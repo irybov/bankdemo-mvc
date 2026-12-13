@@ -37,9 +37,9 @@ class LoginDAOTest {
 
     @BeforeEach
     void setUp() {
-        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+//        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
 
         account = new Account("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io",
                 LocalDate.of(1989, Month.JANUARY, 30), "blackmamba", true);
@@ -72,9 +72,9 @@ class LoginDAOTest {
         }
         flushAndClear();
 
-        List<? extends Login> recent = loginDAO.getByTime(account.getId(), now.minusHours(1L));
+        List<LoginFailure> recent = loginDAO.getByTime(account.getId(), now.minusHours(1L));
         assertThat(recent).hasSize(3);
-        assertThat(recent).allMatch(item -> item instanceof LoginFailure);
+//        assertThat(recent).allMatch(item -> item instanceof LoginFailure);
     }
 
     private void flushAndClear() {
