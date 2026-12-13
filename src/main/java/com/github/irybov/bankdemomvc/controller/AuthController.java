@@ -38,6 +38,7 @@ import com.github.irybov.bankdemomvc.service.AccountService;
 
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Api(description = "Controller for users authorization and registration")
@@ -46,21 +47,24 @@ import lombok.extern.slf4j.Slf4j;
 @Controller
 public class AuthController extends BaseController {
 	
-	@Autowired
-	@Qualifier("accountServiceAlias")
-	private AccountService accountService;
-	
-	@Qualifier("beforeCreateAccountValidator")
-	private final Validator accountValidator;
-	public AuthController(Validator accountValidator) {
-		this.accountValidator = accountValidator;
-	}
-	
-	@Autowired
-	private EmailService emailService;
-	private Map<String, AccountRequest> accounts = new ConcurrentReferenceHashMap<>();
-	@Autowired
-	private Cache<String, String> cache;
+    private final AccountService accountService;
+    private final Validator accountValidator;
+    private final Cache<String, String> otpCache;
+    private final Cache<String, AccountRequest> pendingAccountsCache;
+    private final EmailService emailService;
+
+    public AuthController(
+            @Qualifier("accountServiceAlias") AccountService accountService,
+            @Qualifier("beforeCreateAccountValidator") Validator accountValidator,
+            @Qualifier("otpCache") Cache<String, String> otpCache,
+            @Qualifier("pendingAccountsCache") Cache<String, AccountRequest> pendingAccountsCache,
+            EmailService emailService) {
+        this.accountService = accountService;
+        this.accountValidator = accountValidator;
+        this.otpCache = otpCache;
+        this.pendingAccountsCache = pendingAccountsCache;
+        this.emailService = emailService;
+    }
 /*
 	@ApiOperation("Returns apllication's start html-page")
 	@GetMapping("/home")
@@ -75,7 +79,7 @@ public class AuthController extends BaseController {
 	public void getCode(@AuthenticationPrincipal AccountDetails details) {
 		String email = details.getAccount().getEmail();
 		String code = emailService.sendVerificationCode(email);
-		cache.put(email, code);
+		otpCache.put(email, code);
 	}
 		
 	@ApiOperation("Returns registration html-page")
@@ -136,7 +140,7 @@ public class AuthController extends BaseController {
 			model.addAttribute("message", exc.getMessage());
 			return "auth/register";
 		}
-		accounts.putIfAbsent(key, accountRequest);
+		pendingAccountsCache.asMap().putIfAbsent(key, accountRequest);
 		return "auth/info";
 /*		
 		try {
@@ -162,28 +166,25 @@ public class AuthController extends BaseController {
 			@Size(min=8, max=8, message = "Path variable should be 8 chars length") String tail, 
 			Model model, HttpServletResponse response) {
 		
-		if(accounts.containsKey(tail)) {
-			AccountRequest accountRequest = accounts.get(tail);
-		
-			try {
-				accountService.saveAccount(accountRequest);
-				response.setStatus(HttpServletResponse.SC_CREATED);
-				model.addAttribute("success", "Your account has been created");
-				accounts.remove(tail);
-				return "auth/login";
-			}
-			catch (RuntimeException exc) {
-				log.error(exc.getMessage(), exc);
-				response.setStatus(HttpServletResponse.SC_CONFLICT);
-				model.addAttribute("message", exc.getMessage());
-				accounts.remove(tail);
-				return "auth/home";
-			}
-		}
-		
-		response.setStatus(HttpServletResponse.SC_GONE);
-		model.addAttribute("message", "Link has been expired, try to register again");
-		return "auth/home";
+	    AccountRequest accountRequest = pendingAccountsCache.asMap().remove(tail);
+	    if (accountRequest != null) {
+	        try {
+	            accountService.saveAccount(accountRequest);
+	            response.setStatus(HttpServletResponse.SC_CREATED);
+	            model.addAttribute("success", "Your account has been created");
+	            return "auth/login";
+	        }
+	        catch (RuntimeException exc) {
+	            log.error(exc.getMessage(), exc);
+	            response.setStatus(HttpServletResponse.SC_CONFLICT);
+	            model.addAttribute("message", exc.getMessage());
+	            return "auth/home";
+	        }
+	    }
+
+	    response.setStatus(HttpServletResponse.SC_GONE);
+	    model.addAttribute("message", "Link has been expired, try to register again");
+	    return "auth/home";
 	}
 	
 }

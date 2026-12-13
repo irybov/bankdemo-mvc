@@ -44,11 +44,17 @@ import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import javax.mail.internet.MimeMessage;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityNotFoundException;
 import javax.persistence.PersistenceContext;
+import javax.servlet.http.HttpServletResponse;
 
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
@@ -65,6 +71,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -101,7 +109,9 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ConcurrentReferenceHashMap;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 
@@ -281,17 +291,17 @@ public class BankDemoBootApplicationIT {
 	@Nested
 	class AuthControllerIT{
 		
-		@Autowired
-		@Qualifier("accountServiceAlias")
-		private AccountService accountService;
-		@Autowired
-		private AccountJPA jpa;
-		@Autowired
-		private AccountDAO dao;
-		
-	    private Map<String, AccountRequest> accounts = new ConcurrentReferenceHashMap<>();
 	    @Autowired
-	    private Cache<String, String> cache;
+	    @Qualifier("accountServiceAlias")
+	    private AccountService accountService;
+	    @Autowired
+	    private AccountJPA jpa;
+	    @Autowired
+	    private AccountDAO dao;
+	    @Autowired
+	    private Cache<String, AccountRequest> pendingAccountsCache;
+	    @Autowired
+	    private Cache<String, String> otpCache;
 	    
 		@Value("${server.address}")
 		private String uri;
@@ -311,6 +321,163 @@ public class BankDemoBootApplicationIT {
 		private EntityManager entityManager;
 		@Autowired
 		private ActiveImpl activeImpl;
+		@Autowired
+		private TransactionTemplate txTemplate;
+		
+	    @BeforeEach
+	    void clearCaches() {
+	        pendingAccountsCache.invalidateAll();
+	        otpCache.invalidateAll();
+	    }
+	    
+	    @Test
+	    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+	    void concurrent_activation_different_links_same_user() throws Exception {
+	        ImplMode previousMode = activeImpl.get();
+
+	        try {
+	            activeImpl.set(ImplMode.JPA);
+	            runConcurrentDifferentLinksCheck();
+
+	            activeImpl.set(ImplMode.DAO);
+	            runConcurrentDifferentLinksCheck();
+	        }
+	        finally {
+	            activeImpl.set(previousMode);
+	        }
+	    }
+
+	    private void runConcurrentDifferentLinksCheck() throws Exception {
+	        AccountRequest req1 = buildCorrectAccountRequest();
+	        AccountRequest req2 = buildCorrectAccountRequest();
+	        req2.setPhone(req1.getPhone());
+	        req2.setEmail(req1.getEmail());
+
+	        try {
+	            mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", req1))
+	                .andExpect(status().isOk())
+	                .andExpect(view().name("auth/info"));
+
+	            mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", req2))
+	                .andExpect(status().isOk())
+	                .andExpect(view().name("auth/info"));
+
+	            List<String> tails = new ArrayList<>(pendingAccountsCache.asMap().keySet());
+	            assertEquals(2, tails.size());
+
+	            int threads = 2;
+	            ExecutorService pool = Executors.newFixedThreadPool(threads);
+	            CountDownLatch ready = new CountDownLatch(threads);
+	            CountDownLatch start = new CountDownLatch(1);
+	            List<Future<Integer>> futures = new ArrayList<>();
+
+	            for (String tail : tails) {
+	                futures.add(pool.submit(() -> {
+	                    ready.countDown();
+	                    start.await();
+	                    return mockMVC.perform(get("/activate/{tail}", tail)
+	                            .with(csrf())
+	                            .header(HttpHeaders.ORIGIN, externalURL))
+	                        .andReturn()
+	                        .getResponse()
+	                        .getStatus();
+	                }));
+	            }
+
+	            ready.await(5, TimeUnit.SECONDS);
+	            start.countDown();
+
+	            List<Integer> statuses = new ArrayList<>();
+	            for (Future<Integer> future : futures) {
+	                statuses.add(future.get(10, TimeUnit.SECONDS));
+	            }
+	            pool.shutdown();
+
+	            assertEquals(2, statuses.size());
+	            assertTrue(statuses.containsAll(List.of(
+	                HttpServletResponse.SC_CREATED,
+	                HttpServletResponse.SC_CONFLICT
+	            )));
+	            assertTrue(pendingAccountsCache.asMap().isEmpty());
+	            assertTrue(jpa.findByPhone(req1.getPhone()).isPresent());
+	        }
+	        finally {
+	            pendingAccountsCache.invalidateAll();
+	            txTemplate.executeWithoutResult(status ->
+	                jpa.findByPhone(req1.getPhone()).ifPresent(jpa::delete)
+	            );
+	        }
+	    }
+
+	    @Test
+	    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+	    void concurrent_double_click_same_activation_link() throws Exception {
+	        ImplMode previousMode = activeImpl.get();
+
+	        try {
+	            activeImpl.set(ImplMode.JPA);
+	            runConcurrentDoubleClickCheck();
+
+	            activeImpl.set(ImplMode.DAO);
+	            runConcurrentDoubleClickCheck();
+	        }
+	        finally {
+	            activeImpl.set(previousMode);
+	        }
+	    }
+
+	    private void runConcurrentDoubleClickCheck() throws Exception {
+	        AccountRequest req = buildCorrectAccountRequest();
+
+	        try {
+	            mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", req))
+	                .andExpect(status().isOk())
+	                .andExpect(view().name("auth/info"));
+
+	            String tail = pendingAccountsCache.asMap().keySet().iterator().next();
+
+	            int threads = 2;
+	            ExecutorService pool = Executors.newFixedThreadPool(threads);
+	            CountDownLatch ready = new CountDownLatch(threads);
+	            CountDownLatch start = new CountDownLatch(1);
+	            List<Future<Integer>> futures = new ArrayList<>();
+
+	            for (int i = 0; i < threads; i++) {
+	                futures.add(pool.submit(() -> {
+	                    ready.countDown();
+	                    start.await();
+	                    return mockMVC.perform(get("/activate/{tail}", tail)
+	                            .with(csrf())
+	                            .header(HttpHeaders.ORIGIN, externalURL))
+	                        .andReturn()
+	                        .getResponse()
+	                        .getStatus();
+	                }));
+	            }
+
+	            ready.await(5, TimeUnit.SECONDS);
+	            start.countDown();
+
+	            List<Integer> statuses = new ArrayList<>();
+	            for (Future<Integer> future : futures) {
+	                statuses.add(future.get(10, TimeUnit.SECONDS));
+	            }
+	            pool.shutdown();
+
+	            assertEquals(2, statuses.size());
+	            assertTrue(statuses.containsAll(List.of(
+	                HttpServletResponse.SC_CREATED,
+	                HttpServletResponse.SC_GONE
+	            )));
+	            assertTrue(jpa.findByPhone(req.getPhone()).isPresent());
+	        }
+	        finally {
+	            pendingAccountsCache.invalidateAll();
+	            txTemplate.executeWithoutResult(status ->
+	                jpa.findByPhone(req.getPhone()).ifPresent(jpa::delete)
+	            );
+	        }
+	    }
 		
 		@Test
 		void httpSessionEventPublisherBeanIsRegistered() {
@@ -414,10 +581,10 @@ public class BankDemoBootApplicationIT {
 				.andExpect(authenticated())
 				.andExpect(status().isOk());
 			
-			Map<String, String> map = cache.asMap();
+			Map<String, String> map = otpCache.asMap();
 			List<String> keys = new ArrayList<>(map.keySet());
 			String email = keys.get(0);
-			String code = cache.getIfPresent(email);
+			String code = otpCache.getIfPresent(email);
 			
 			Awaitility.await().untilAsserted(() -> {
 				assertEquals(true, greenMail.isRunning());
@@ -434,7 +601,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void invalid_verification_code() throws Exception {
 			
-			cache.put("adminov@greenmail.io", "1234");
+			otpCache.put("adminov@greenmail.io", "1234");
 			
 			hashPassword();
 			mockMVC.perform(post("/auth").with(csrf())
@@ -452,13 +619,13 @@ public class BankDemoBootApplicationIT {
 //					("Invalid verfication code", result.getResolvedException().getMessage()))
 				.andDo(print());
 			
-			cache.invalidateAll();
+			otpCache.invalidateAll();
 		}
 		
 		@Test
 		void correct_user_creds() throws Exception {
 			
-			cache.put("adminov@greenmail.io", "1234");
+			otpCache.put("adminov@greenmail.io", "1234");
 			
 			hashPassword();
 			mockMVC.perform(post("/auth").with(csrf())
@@ -472,7 +639,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/success"));
 			
-			cache.invalidateAll();
+			otpCache.invalidateAll();
 		}
 		
 		@Test
@@ -490,7 +657,7 @@ public class BankDemoBootApplicationIT {
 				.andDo(print());
 			}
 			
-			cache.put("adminov@greenmail.io", "1234");
+			otpCache.put("adminov@greenmail.io", "1234");
 			mockMVC.perform(post("/auth").with(csrf())
 					.contentType(MediaType.APPLICATION_FORM_URLENCODED)
 		            .content(EntityUtils.toString(new UrlEncodedFormEntity(Arrays.asList(
@@ -505,7 +672,7 @@ public class BankDemoBootApplicationIT {
 //				.andExpect(result -> assertEquals
 //					("User is disabled", result.getResolvedException().getMessage()))
 				.andDo(print());			
-			cache.invalidateAll();
+			otpCache.invalidateAll();
 		}
 		
 		@WithMockUser(username = "9999999999")
@@ -542,18 +709,7 @@ public class BankDemoBootApplicationIT {
 			greenMail.purgeEmailFromAllMailboxes();
 			
 			AccountRequest accountRequest = buildCorrectAccountRequest();			
-			mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest)
-//										 .param("birthday", "1998-12-10")
-//										 .param("name", "Nia")
-//										 .param("password", "blackmamba")
-//										 .param("phone", "4444444444")
-//										 .param("surname", "Nacci")
-						)
-//				.andExpect(status().isCreated())
-//		        .andExpect(model().size(2))
-//		        .andExpect(model().attribute("account", any(AccountRequest.class)))
-//		        .andExpect(model().attribute("success", "Your account has been created"))
-//				.andExpect(view().name("auth/login"));
+			mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
 				.andExpect(status().isOk())
 				.andExpect(view().name("auth/info"));
 			
@@ -633,55 +789,48 @@ public class BankDemoBootApplicationIT {
 				.andExpect(view().name("auth/register"));
 		}
 
-		@Test
-		void successful_activation() throws Exception {
-			
-			ReflectionTestUtils.setField(context.getBean(AuthController.class), "accounts", accounts);
-			
-			AccountRequest accountRequest = buildCorrectAccountRequest();
-			mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
-				.andExpect(status().isOk())
-				.andExpect(view().name("auth/info"));
-			
-			List<String> keys = new ArrayList<>(accounts.keySet());
-			String tail = keys.get(0);
-			
-			mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
-				.andExpect(status().isCreated())
-		        .andExpect(model().size(1))
-	        	.andExpect(model().attribute("success", "Your account has been created"))
-				.andExpect(view().name("auth/login"));
-		}
-		
-		@Test
-		void failed_activation() throws Exception {
-			
-			ReflectionTestUtils.setField(context.getBean(AuthController.class), "accounts", accounts);
-			
-			AccountRequest accountRequest = buildCorrectAccountRequest();			
-			mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
-				.andExpect(status().isOk())
-				.andExpect(view().name("auth/info"));
-			
-			List<String> keys = new ArrayList<>(accounts.keySet());
-			String tail = keys.get(0);
-			accountRequest = accounts.get(tail);
-			accountRequest.setPhone(PHONE);
-			
-			accounts.put(tail, accountRequest);
-			mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
-				.andExpect(status().isConflict())
-		        .andExpect(model().size(1))
-//	        	.andExpect(model().attribute("message", "This number is already in use"))
-	        	.andExpect(model().attributeExists("message"))
-				.andExpect(view().name("auth/home"));
-			
-			mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
-				.andExpect(status().isGone())
-		        .andExpect(model().size(1))
-		    	.andExpect(model().attribute("message", "Link has been expired, try to register again"))
-				.andExpect(view().name("auth/home"));
-		}
+	    @Test
+	    void successful_activation() throws Exception {
+	        AccountRequest accountRequest = buildCorrectAccountRequest();
+	        mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
+	            .andExpect(status().isOk())
+	            .andExpect(view().name("auth/info"));
+
+	        String tail = pendingAccountsCache.asMap().keySet().iterator().next();
+
+	        mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
+	            .andExpect(status().isCreated())
+	            .andExpect(model().size(1))
+	            .andExpect(model().attribute("success", "Your account has been created"))
+	            .andExpect(view().name("auth/login"));
+
+	        assertThat(pendingAccountsCache.getIfPresent(tail)).isNull();
+	    }
+
+	    @Test
+	    void failed_activation() throws Exception {
+	        AccountRequest accountRequest = buildCorrectAccountRequest();
+	        mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
+	            .andExpect(status().isOk())
+	            .andExpect(view().name("auth/info"));
+
+	        String tail = pendingAccountsCache.asMap().keySet().iterator().next();
+	        AccountRequest stored = pendingAccountsCache.getIfPresent(tail);
+	        stored.setPhone(PHONE);
+	        pendingAccountsCache.put(tail, stored);
+
+	        mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
+	            .andExpect(status().isConflict())
+	            .andExpect(model().size(1))
+	            .andExpect(model().attributeExists("message"))
+	            .andExpect(view().name("auth/home"));
+
+	        mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
+	            .andExpect(status().isGone())
+	            .andExpect(model().size(1))
+	            .andExpect(model().attribute("message", "Link has been expired, try to register again"))
+	            .andExpect(view().name("auth/home"));
+	    }
 		
 		@Test
 		void violated_activation() throws Exception {

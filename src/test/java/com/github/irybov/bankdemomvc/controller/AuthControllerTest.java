@@ -43,6 +43,7 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 
 //import java.io.File;
@@ -83,6 +84,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 
 import com.github.benmanes.caffeine.cache.Cache;
+import com.github.irybov.bankdemomvc.config.CaffeineConfig;
 import com.github.irybov.bankdemomvc.config.SecurityBeans;
 import com.github.irybov.bankdemomvc.config.SecurityConfig;
 import com.github.irybov.bankdemomvc.controller.AuthController;
@@ -99,7 +101,7 @@ import com.github.irybov.bankdemomvc.service.AccountService;
 import net.bytebuddy.utility.RandomString;
 
 @WebMvcTest(AuthController.class)
-@Import(SecurityBeans.class)
+@Import({SecurityBeans.class, CaffeineConfig.class})
 @TestPropertySource("classpath:custom.properties")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthControllerTest {
@@ -112,20 +114,20 @@ class AuthControllerTest {
 	private AccountService accountService;
 	@MockBean
 	private AccountDetailsService accountDetailsService;
+	@MockBean
+	private EmailService emailService;
+	@Autowired
+	private Cache<String, AccountRequest> pendingAccountsCache;
+	@MockBean
+	private Cache<String, String> otpCache;
+	
 	@Autowired
 	private MockMvc mockMVC;
-	
 	@Autowired
 	ApplicationContext context;
 	@SpyBean
 	PasswordEncoder passwordEncoder;
-	
-	@MockBean
-	private EmailService emailService;
-	private Map<String, AccountRequest> accounts;
-	@MockBean
-	private Cache<String, String> cache;
-	
+
 	private Authentication authentication() {
 		return SecurityContextHolder.getContext().getAuthentication();
 	}
@@ -137,10 +139,12 @@ class AuthControllerTest {
 	@BeforeAll
 	void set_up() {
 		mailbox = "@greenmail.io";
-		accounts = mock(Map.class);
-		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accounts", accounts);
-		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accountService", accountService);
+//		pendingAccountsCache = mock(Cache.class);
+//		ReflectionTestUtils.setField(context.getBean(AuthController.class), "pendingAccountsCache", pendingAccountsCache);
+//		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accountService", accountService);
 	}
+	@BeforeEach
+	void clearCache() {pendingAccountsCache.invalidateAll();}
 	
 	private AccountRequest buildCorrectAccountRequest() {
 		AccountRequest accountRequest = new AccountRequest();
@@ -265,7 +269,7 @@ class AuthControllerTest {
 		doReturn(details).when(accountDetailsService).loadUserByUsername(anyString());
 //		doReturn(true).when(passwordEncoder).matches("superadmin", password);
 		doReturn(code).when(emailService).sendVerificationCode(email);
-		doNothing().when(cache).put(email, code);
+		doNothing().when(otpCache).put(email, code);
 		
 		mockMVC.perform(get("/code").with(httpBasic("0000000000", "superadmin")))
 			.andExpect(authenticated())
@@ -274,7 +278,7 @@ class AuthControllerTest {
 		verify(accountDetailsService).loadUserByUsername(anyString());
 		verify(passwordEncoder).matches("superadmin", password);
 		verify(emailService).sendVerificationCode(email);
-		verify(cache).put(email, code);
+		verify(otpCache).put(email, code);
 	}
 	
 	@Test
@@ -287,7 +291,7 @@ class AuthControllerTest {
 		
 		doReturn(details).when(accountDetailsService).loadUserByUsername(anyString());
 //		doReturn(false).when(passwordEncoder).matches("superadmin", password);
-		when(cache.getIfPresent(email)).thenReturn("5678");
+		when(otpCache.getIfPresent(email)).thenReturn("5678");
 		
 		mockMVC.perform(post("/auth").with(csrf())
 				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -305,7 +309,7 @@ class AuthControllerTest {
 		
 		verify(accountDetailsService).loadUserByUsername(anyString());
 		verify(passwordEncoder).matches("superadmin", password);
-		verify(cache).getIfPresent(email);
+		verify(otpCache).getIfPresent(email);
 	}
 	
 	@Test
@@ -319,7 +323,7 @@ class AuthControllerTest {
 
 		when(accountDetailsService.loadUserByUsername(anyString())).thenReturn(details);
 //		when(passwordEncoder.matches("superadmin", password)).thenReturn(true);
-		when(cache.getIfPresent(email)).thenReturn(code);
+		when(otpCache.getIfPresent(email)).thenReturn(code);
 
 		mockMVC.perform(post("/auth").with(csrf())
 				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -334,7 +338,7 @@ class AuthControllerTest {
 		
 	    verify(accountDetailsService).loadUserByUsername(anyString());
 	    verify(passwordEncoder).matches("superadmin", password);
-		verify(cache).getIfPresent(email);
+		verify(otpCache).getIfPresent(email);
 	}
 	
 	@Test
@@ -503,11 +507,12 @@ class AuthControllerTest {
 		
 		AccountRequest accountRequest = buildCorrectAccountRequest();
 		String tail = RandomString.make();
+		pendingAccountsCache.put(tail, accountRequest);
 		
 		doNothing().when(accountService).saveAccount(refEq(accountRequest));
-		when(accounts.containsKey(tail)).thenReturn(true);
-		when(accounts.get(tail)).thenReturn(accountRequest);
-		when(accounts.remove(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(true);
+//		when(pendingAccountsCache.asMap().get(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().remove(tail)).thenReturn(accountRequest);
 		
 		mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isCreated())
@@ -516,9 +521,9 @@ class AuthControllerTest {
 			.andExpect(view().name("auth/login"));
 		
 	    verify(accountService).saveAccount(refEq(accountRequest));
-		verify(accounts).containsKey(tail);
-	    verify(accounts).get(tail);
-	    verify(accounts).remove(tail);
+//		verify(pendingAccountsCache).asMap().containsKey(tail);
+//	    verify(pendingAccountsCache).asMap().get(tail);
+//	    verify(pendingAccountsCache).asMap().remove(tail);
 	}
 
 	@Test
@@ -526,11 +531,12 @@ class AuthControllerTest {
 		
 		AccountRequest accountRequest = buildCorrectAccountRequest();
 		String tail = RandomString.make();
+		pendingAccountsCache.put(tail, accountRequest);
 		
 		doThrow(new RuntimeException("This number is already in use"))
 			.when(accountService).saveAccount(refEq(accountRequest));
-		when(accounts.containsKey(tail)).thenReturn(true);
-		when(accounts.get(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(true);
+//		when(pendingAccountsCache.asMap().get(tail)).thenReturn(accountRequest);
 		
 		mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isConflict())
@@ -539,10 +545,10 @@ class AuthControllerTest {
 			.andExpect(view().name("auth/home"));
 		
 	    verify(accountService).saveAccount(refEq(accountRequest));
-	    verify(accounts).get(tail);
+//	    verify(pendingAccountsCache).asMap().get(tail);
 	    
 	    
-	    when(accounts.containsKey(tail)).thenReturn(false);
+//	    when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(false);
 	    
 		mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isGone())
@@ -550,7 +556,7 @@ class AuthControllerTest {
 	    	.andExpect(model().attribute("message", "Link has been expired, try to register again"))
 			.andExpect(view().name("auth/home"));
 		
-		verify(accounts, times(2)).containsKey(tail);
+//		verify(pendingAccountsCache, times(2)).asMap().containsKey(tail);
 	}
 	
 	@Test
@@ -582,7 +588,7 @@ class AuthControllerTest {
 	
     @AfterAll
     void tear_down() {
-    	accounts = null;
+    	pendingAccountsCache = null;
     	mailbox = null;
     }
 }
