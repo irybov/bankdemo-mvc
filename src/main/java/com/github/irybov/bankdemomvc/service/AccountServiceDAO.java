@@ -44,7 +44,7 @@ public class AccountServiceDAO implements AccountService {
 	@Autowired
 	private PasswordEncoder bCryptPasswordEncoder;
 	
-	public void saveAccount(AccountRequest accountRequest) throws RuntimeException {
+	public void saveAccount(AccountRequest accountRequest) {
 		
 		if (accountRequest.getBirthday().until(LocalDate.now(), ChronoUnit.YEARS) < 18) {
 			throw new RegistrationException("You must be 18+ to register");
@@ -63,7 +63,7 @@ public class AccountServiceDAO implements AccountService {
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getFullDTO(String phone) throws NoResultException {
+	public AccountResponse getFullDTO(String phone) {
 		Account account = accountDAO.getWithBills(phone);
 		if(account == null) {
 			throw new NoResultException("Account with phone " + phone + " not found");
@@ -75,7 +75,7 @@ public class AccountServiceDAO implements AccountService {
 		return dto;
 	}
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getAccountDTO(String phone) throws NoResultException {
+	public AccountResponse getAccountDTO(String phone) {
 		return modelMapper.map(getAccount(phone), AccountResponse.class);
 	}
 //	@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
@@ -96,7 +96,7 @@ public class AccountServiceDAO implements AccountService {
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public boolean verifyAccount(String phone, String current) throws NoResultException{
+	public boolean verifyAccount(String phone, String current) {
 		if(getAccount(phone).getPhone() == null || !phone.equals(current)) {
 			return false;
 		}
@@ -113,7 +113,7 @@ public class AccountServiceDAO implements AccountService {
 		return billService.getAll(id);
 	}*/
 	
-	public BillResponse addBill(String phone, String currency) throws RuntimeException {
+	public BillResponse addBill(String phone, String currency) {
 		Account account = getAccount(phone);
 		Bill bill = new Bill(currency, true, account);
 		billService.saveBill(bill);
@@ -134,13 +134,13 @@ public class AccountServiceDAO implements AccountService {
 		accountService.updateAccount(account);
 	}*/
 	
-	public void changePassword(String phone, String password) throws NoResultException {
+	public void changePassword(String phone, String password) {
 		Account account = getAccount(phone);
 		account.setPassword(bCryptPasswordEncoder.encode(password));
 		updateAccount(account);
 	}
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public boolean comparePassword(String oldPassword, String phone) throws NoResultException {
+	public boolean comparePassword(String oldPassword, String phone) {
 		Account account = getAccount(phone);
 		return bCryptPasswordEncoder.matches(oldPassword, account.getPassword());
 	}

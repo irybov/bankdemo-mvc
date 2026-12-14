@@ -1,11 +1,10 @@
 package com.github.irybov.bankdemomvc.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-//import static org.junit.Assert.assertEquals;
-import static org.mockito.Mockito.anyInt;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -34,23 +33,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.github.irybov.bankdemomvc.controller.dto.BillResponse;
 import com.github.irybov.bankdemomvc.dao.BillDAO;
-import com.github.irybov.bankdemomvc.dao.OperationDAO;
 import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
-import com.github.irybov.bankdemomvc.service.BillServiceDAO;
 import com.github.irybov.bankdemomvc.util.OperationEvent;
 
-//@ExtendWith(MockitoExtension.class)
 class BillServiceDAOTest {
 	
-//	@Mock
-//	BillServiceDAO billServiceDAO;
 	@Mock
 	private BillDAO billDAO;
-//	@Spy
-//	private OperationDAO operationDAO;
 	@Spy
 	private ApplicationEventPublisher publisher;
 	@InjectMocks
@@ -77,8 +69,6 @@ class BillServiceDAOTest {
 		autoClosable = MockitoAnnotations.openMocks(this);
 		billService = new BillServiceDAO();
 		ReflectionTestUtils.setField(billService, "billDAO", billDAO);
-//		ReflectionTestUtils.setField(billService, "billService", billServiceDAO);
-//		ReflectionTestUtils.setField(billService, "operationDAO", operationDAO);
 		ReflectionTestUtils.setField(billService, "publisher", publisher);
 	}
 
@@ -103,14 +93,14 @@ class BillServiceDAOTest {
 	@Test
 	void can_change_status() {
 		
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		try {
 			assertThat(billService.changeStatus(anyInt())).isFalse();
 		}
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 	}
 	
 	@Test
@@ -130,23 +120,23 @@ class BillServiceDAOTest {
 	@Test
 	void can_get_bill_entity() {
 		
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		try {
 			assertThat(billService.getBill(anyInt())).isExactlyInstanceOf(Bill.class);
 		}
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 	}
 	
 	@Test
 	void catch_entity_not_found_exception() {
 		
-		when(billDAO.getBill(anyInt())).thenReturn(null);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(null);
 		assertThatThrownBy(() -> billService.getBill(anyInt()))
 				  .isInstanceOf(EntityNotFoundException.class);
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 	}
 	
 	@Test
@@ -171,7 +161,7 @@ class BillServiceDAOTest {
 		
 		Operation operation = builder.recipient(0).amount(amount).build();
 		
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		try {
 			billService.deposit(operation);
 		}
@@ -179,9 +169,8 @@ class BillServiceDAOTest {
 			exc.printStackTrace();
 		}
 		assertEquals(bill.getBalance().setScale(2, RoundingMode.DOWN).doubleValue(), amount, 0.01);
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 		
-//		verify(operationDAO).save(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 	
@@ -190,11 +179,11 @@ class BillServiceDAOTest {
 		
 		Operation operation = builder.sender(0).amount(0.05).build();
 		
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		assertThatThrownBy(() -> billService.withdraw(operation))
 			.isInstanceOf(PaymentException.class)
 			.hasMessage("Not enough money to complete operation");
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 	}
 	
 	@Test
@@ -202,11 +191,11 @@ class BillServiceDAOTest {
 		
 		Operation operation = builder.sender(0).amount(0.05).recipient(1).build();
 		
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		assertThatThrownBy(() -> billService.transfer(operation))
 			.isInstanceOf(PaymentException.class)
 			.hasMessage("Not enough money to complete operation");
-		verify(billDAO, times(2)).getBill(anyInt());
+		verify(billDAO, times(2)).getBillForUpdate(anyInt());
 	}
 	
 	@Test
@@ -215,7 +204,7 @@ class BillServiceDAOTest {
 		Operation operation = builder.sender(0).amount(0.5).build();
 		
 		bill.setBalance(new BigDecimal(1.00));
-		when(billDAO.getBill(anyInt())).thenReturn(bill);
+		when(billDAO.getBillForUpdate(anyInt())).thenReturn(bill);
 		try {
 			billService.withdraw(operation);
 		}
@@ -224,9 +213,8 @@ class BillServiceDAOTest {
 		}
 		assertEquals(bill.getBalance().setScale(2, RoundingMode.DOWN).doubleValue(), 0.5, 0.01);
 		assertThat(bill.getBalance().setScale(2, RoundingMode.FLOOR).doubleValue()).isEqualTo(0.5);
-		verify(billDAO).getBill(anyInt());
+		verify(billDAO).getBillForUpdate(anyInt());
 		
-//		verify(operationDAO).save(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 
@@ -247,13 +235,13 @@ class BillServiceDAOTest {
 		
 		bill.setBalance(new BigDecimal(1.00));
 		Bill target = new Bill("XXX", false, owner);		
-		when(billDAO.getBill(1)).thenReturn(target);
-		when(billDAO.getBill(0)).thenReturn(bill);
+		when(billDAO.getBillForUpdate(1)).thenReturn(target);
+		when(billDAO.getBillForUpdate(0)).thenReturn(bill);
 		
 		assertThatThrownBy(() -> billService.transfer(operation))
 	    	.isInstanceOf(PaymentException.class)
 	    	.hasMessage("Wrong currency type of the target bill");
-		verify(billDAO, times(2)).getBill(anyInt());
+		verify(billDAO, times(2)).getBillForUpdate(anyInt());
 	}
 	
 	@Test
@@ -263,8 +251,8 @@ class BillServiceDAOTest {
 		
 		bill.setBalance(new BigDecimal(1.00));
 		Bill target = new Bill("SEA", false, owner);		
-		when(billDAO.getBill(1)).thenReturn(target);
-		when(billDAO.getBill(0)).thenReturn(bill);
+		when(billDAO.getBillForUpdate(1)).thenReturn(target);
+		when(billDAO.getBillForUpdate(0)).thenReturn(bill);
 		
 		try {
 			billService.transfer(operation);
@@ -272,9 +260,8 @@ class BillServiceDAOTest {
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billDAO, times(2)).getBill(anyInt());
+		verify(billDAO, times(2)).getBillForUpdate(anyInt());
 		
-//		verify(operationDAO).save(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 

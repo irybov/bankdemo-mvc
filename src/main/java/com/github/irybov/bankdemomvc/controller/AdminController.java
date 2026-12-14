@@ -68,7 +68,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.irybov.bankdemomvc.controller.dto.AccountResponse;
 import com.github.irybov.bankdemomvc.controller.dto.BillResponse;
 import com.github.irybov.bankdemomvc.controller.dto.OperationResponse;
-import com.github.irybov.bankdemomvc.page.PagebleAPI;
+import com.github.irybov.bankdemomvc.page.PageableAPI;
 import com.github.irybov.bankdemomvc.service.AccountService;
 import com.github.irybov.bankdemomvc.service.BillService;
 import com.github.irybov.bankdemomvc.service.OperationService;
@@ -313,7 +313,7 @@ public class AdminController extends BaseController {
 	}
 	
 	@ApiOperation("Returns filtered pageable list of bill's operations")
-	@PagebleAPI
+	@PageableAPI
 	@GetMapping("/operations/list/{id}")
 	@ResponseBody
 	public Page<OperationResponse> getOperationsList(
@@ -376,7 +376,8 @@ public class AdminController extends BaseController {
 	                    .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
 	                    .contentLength(data.length)
 	                    .body(resource);
-	        } catch (IOException exc) {
+	        }
+	        catch (IOException exc) {
 	            throw new UncheckedIOException("Failed to generate CSV for bill " + id, exc);
 	        }
 	    }, executorService)

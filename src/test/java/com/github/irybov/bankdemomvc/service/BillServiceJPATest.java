@@ -1,11 +1,11 @@
 package com.github.irybov.bankdemomvc.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 //import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.anyInt;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -39,19 +39,12 @@ import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
 import com.github.irybov.bankdemomvc.jpa.BillJPA;
-import com.github.irybov.bankdemomvc.jpa.OperationJPA;
-import com.github.irybov.bankdemomvc.service.BillServiceJPA;
 import com.github.irybov.bankdemomvc.util.OperationEvent;
 
-//@ExtendWith(MockitoExtension.class)
 class BillServiceJPATest {
 
-//	@Mock
-//	BillServiceJPA billServiceJPA;
 	@Mock
 	private BillJPA billJPA;
-//	@Spy
-//	private OperationJPA operationJPA;
 	@Spy
 	private ApplicationEventPublisher publisher;
 	@InjectMocks
@@ -78,8 +71,6 @@ class BillServiceJPATest {
 		autoClosable = MockitoAnnotations.openMocks(this);
 		billService = new BillServiceJPA();
 		ReflectionTestUtils.setField(billService, "billJPA", billJPA);
-//		ReflectionTestUtils.setField(billService, "billService", billServiceJPA);
-//		ReflectionTestUtils.setField(billService, "operationJPA", operationJPA);
 		ReflectionTestUtils.setField(billService, "publisher", publisher);
 	}
 	
@@ -104,14 +95,14 @@ class BillServiceJPATest {
 	@Test
 	void can_change_status() {
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		try {
 			assertThat(billService.changeStatus(anyInt())).isFalse();
 		}
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
@@ -131,23 +122,23 @@ class BillServiceJPATest {
 	@Test
 	void can_get_bill_entity() {
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		try {
 			assertThat(billService.getBill(anyInt())).isExactlyInstanceOf(Bill.class);
 		}
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
 	void catch_entity_not_found_exception() {
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.ofNullable(null));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.ofNullable(null));
 		assertThatThrownBy(() -> billService.getBill(anyInt()))
 				  .isInstanceOf(EntityNotFoundException.class);
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
@@ -172,7 +163,7 @@ class BillServiceJPATest {
 		
 		Operation operation = builder.recipient(0).amount(amount).build();
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		try {
 			billService.deposit(operation);
 		}
@@ -180,9 +171,8 @@ class BillServiceJPATest {
 			exc.printStackTrace();
 		}
 		assertEquals(bill.getBalance().setScale(2, RoundingMode.DOWN).doubleValue(), amount, 0.01);
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 		
-//		verify(operationJPA).saveAndFlush(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 	
@@ -191,11 +181,11 @@ class BillServiceJPATest {
 		
 		Operation operation = builder.sender(0).amount(0.05).build();
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		assertThatThrownBy(() -> billService.withdraw(operation))
 			.isInstanceOf(PaymentException.class)
 			.hasMessage("Not enough money to complete operation");
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
@@ -203,11 +193,11 @@ class BillServiceJPATest {
 		
 		Operation operation = builder.sender(0).amount(0.05).recipient(1).build();
 		
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		assertThatThrownBy(() -> billService.transfer(operation))
 			.isInstanceOf(PaymentException.class)
 			.hasMessage("Not enough money to complete operation");
-		verify(billJPA, times(2)).findById(anyInt());
+		verify(billJPA, times(2)).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
@@ -216,7 +206,7 @@ class BillServiceJPATest {
 		Operation operation = builder.sender(0).amount(0.5).build();
 		
 		bill.setBalance(new BigDecimal(1.00));
-		when(billJPA.findById(anyInt())).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(anyInt())).thenReturn(Optional.of(bill));
 		try {
 			billService.withdraw(operation);
 		}
@@ -225,9 +215,8 @@ class BillServiceJPATest {
 		}
 		assertEquals(bill.getBalance().setScale(2, RoundingMode.DOWN).doubleValue(), 0.5, 0.01);
 		assertThat(bill.getBalance().setScale(2, RoundingMode.FLOOR).doubleValue()).isEqualTo(0.5);
-		verify(billJPA).findById(anyInt());
+		verify(billJPA).findByIdForUpdate(anyInt());
 		
-//		verify(operationJPA).saveAndFlush(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 
@@ -248,13 +237,13 @@ class BillServiceJPATest {
 		
 		bill.setBalance(new BigDecimal(1.00));
 		Bill target = new Bill("XXX", false, owner);		
-		when(billJPA.findById(1)).thenReturn(Optional.of(target));
-		when(billJPA.findById(0)).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(1)).thenReturn(Optional.of(target));
+		when(billJPA.findByIdForUpdate(0)).thenReturn(Optional.of(bill));
 		
 		assertThatThrownBy(() -> billService.transfer(operation))
 	    	.isInstanceOf(PaymentException.class)
 	    	.hasMessage("Wrong currency type of the target bill");
-		verify(billJPA, times(2)).findById(anyInt());
+		verify(billJPA, times(2)).findByIdForUpdate(anyInt());
 	}
 	
 	@Test
@@ -264,8 +253,8 @@ class BillServiceJPATest {
 		
 		bill.setBalance(new BigDecimal(1.00));
 		Bill target = new Bill("SEA", false, owner);		
-		when(billJPA.findById(1)).thenReturn(Optional.of(target));
-		when(billJPA.findById(0)).thenReturn(Optional.of(bill));
+		when(billJPA.findByIdForUpdate(1)).thenReturn(Optional.of(target));
+		when(billJPA.findByIdForUpdate(0)).thenReturn(Optional.of(bill));
 		
 		try {
 			billService.transfer(operation);
@@ -273,9 +262,8 @@ class BillServiceJPATest {
 		catch (Exception exc) {
 			exc.printStackTrace();
 		}
-		verify(billJPA, times(2)).findById(anyInt());
+		verify(billJPA, times(2)).findByIdForUpdate(anyInt());
 		
-//		verify(operationJPA).saveAndFlush(operation);
 		verify(publisher).publishEvent(any(OperationEvent.class));
 	}
 	

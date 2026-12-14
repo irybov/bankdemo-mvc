@@ -43,7 +43,7 @@ public class AccountServiceJPA implements AccountService {
 	@Autowired
 	private PasswordEncoder bCryptPasswordEncoder;
 	
-	public void saveAccount(AccountRequest accountRequest) throws RuntimeException {
+	public void saveAccount(AccountRequest accountRequest) {
 		
 		if (accountRequest.getBirthday().until(LocalDate.now(), ChronoUnit.YEARS) < 18) {
 			throw new RegistrationException("You must be 18+ to register");
@@ -57,7 +57,7 @@ public class AccountServiceJPA implements AccountService {
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getFullDTO(String phone) throws EntityNotFoundException {
+	public AccountResponse getFullDTO(String phone) {
 		Optional<Account> optional = accountJPA.getWithBills(phone);
 		Account account = optional.orElseThrow(() -> 
 				new EntityNotFoundException("Account with phone " + phone + " not found"));
@@ -68,7 +68,7 @@ public class AccountServiceJPA implements AccountService {
 		return dto;
 	}	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getAccountDTO(String phone) throws EntityNotFoundException {
+	public AccountResponse getAccountDTO(String phone) {
 		return modelMapper.map(getAccount(phone), AccountResponse.class);
 	}
 //	@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
@@ -91,7 +91,7 @@ public class AccountServiceJPA implements AccountService {
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public boolean verifyAccount(String phone, String current) throws EntityNotFoundException{
+	public boolean verifyAccount(String phone, String current) {
 		if(getAccount(phone).getPhone() == null || !phone.equals(current)) {
 			return false;
 		}
@@ -109,7 +109,7 @@ public class AccountServiceJPA implements AccountService {
 		
 	}*/
 	
-	public BillResponse addBill(String phone, String currency) throws RuntimeException {
+	public BillResponse addBill(String phone, String currency) {
 		Account account = getAccount(phone);
 		Bill bill = new Bill(currency, true, account);
 		billService.saveBill(bill);
@@ -130,13 +130,13 @@ public class AccountServiceJPA implements AccountService {
 		accountService.updateAccount(account);
 	}*/
 	
-	public void changePassword(String phone, String password) throws EntityNotFoundException {
+	public void changePassword(String phone, String password) {
 		Account account = getAccount(phone);
 		account.setPassword(bCryptPasswordEncoder.encode(password));
 		updateAccount(account);
 	}
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public boolean comparePassword(String oldPassword, String phone) throws EntityNotFoundException {
+	public boolean comparePassword(String oldPassword, String phone) {
 		Account account = getAccount(phone);
 		return bCryptPasswordEncoder.matches(oldPassword, account.getPassword());
 	}

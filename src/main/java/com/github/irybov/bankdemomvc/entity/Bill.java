@@ -42,8 +42,7 @@ public class Bill {
 	@Column(nullable = false)
 	private boolean isActive;
 	
-	@Column(nullable = false, columnDefinition = "Decimal(19,2) default '0.00'", 
-											scale = 2, precision = 2)
+	@Column(nullable = false, columnDefinition = "Decimal(19,2) default '0.00'", scale = 2, precision = 2)
 	private BigDecimal balance = BigDecimal.valueOf(0.00).setScale(2);
 
 	@Column(nullable = false, length=3, updatable = false)

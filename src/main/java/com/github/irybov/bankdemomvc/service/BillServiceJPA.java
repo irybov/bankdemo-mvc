@@ -19,10 +19,11 @@ import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
 import com.github.irybov.bankdemomvc.jpa.BillJPA;
 import com.github.irybov.bankdemomvc.jpa.OperationJPA;
+import com.github.irybov.bankdemomvc.util.BillRules;
 import com.github.irybov.bankdemomvc.util.OperationEvent;
 
 @Service
-@Transactional(rollbackFor = PaymentException.class)
+@Transactional
 public class BillServiceJPA implements BillService {
 
 	@Autowired
@@ -47,18 +48,18 @@ public class BillServiceJPA implements BillService {
 	}
 
 	@Transactional(readOnly = true)
-	public BillResponse getBillDTO(int id) throws EntityNotFoundException {
+	public BillResponse getBillDTO(int id) {
 		Bill bill = billJPA.findById(id)
 				.orElseThrow(() -> new EntityNotFoundException("Target bill with id: " + id + " not found"));
 		return modelMapper.map(bill, BillResponse.class);
 	}
 
-	Bill getBill(int id) throws EntityNotFoundException {
+	Bill getBill(int id) {
 		return billJPA.findByIdForUpdate(id)
 				.orElseThrow(() -> new EntityNotFoundException("Target bill with id: " + id + " not found"));
 	}
 
-	public void deposit(Operation operation) throws PaymentException {
+	public void deposit(Operation operation) {
 		BigDecimal amount = BillRules.requirePositiveAmount(operation.getAmount());
 		int id = BillRules.requireBillId(operation.getRecipient(), "recipient");
 
@@ -71,7 +72,7 @@ public class BillServiceJPA implements BillService {
 		publisher.publishEvent(new OperationEvent(this, operation));
 	}
 
-	public void withdraw(Operation operation) throws PaymentException {
+	public void withdraw(Operation operation) {
 		BigDecimal amount = BillRules.requirePositiveAmount(operation.getAmount());
 		int id = BillRules.requireBillId(operation.getSender(), "sender");
 
@@ -85,7 +86,7 @@ public class BillServiceJPA implements BillService {
 		publisher.publishEvent(new OperationEvent(this, operation));
 	}
 
-	public void transfer(Operation operation) throws PaymentException {
+	public void transfer(Operation operation) {
 		BigDecimal amount = BillRules.requirePositiveAmount(operation.getAmount());
 		int from = BillRules.requireBillId(operation.getSender(), "sender");
 		int to = BillRules.requireBillId(operation.getRecipient(), "recipient");
@@ -109,7 +110,7 @@ public class BillServiceJPA implements BillService {
 		publisher.publishEvent(new OperationEvent(this, operation));
 	}
 
-	public void external(Operation operation) throws PaymentException {
+	public void external(Operation operation) {
 		BigDecimal amount = BillRules.requirePositiveAmount(operation.getAmount());
 		int to = BillRules.requireBillId(operation.getRecipient(), "recipient");
 
@@ -122,7 +123,7 @@ public class BillServiceJPA implements BillService {
 		publisher.publishEvent(new OperationEvent(this, operation));
 	}
 
-	public void outward(Operation operation) throws PaymentException {
+	public void outward(Operation operation) {
 		BigDecimal amount = BillRules.requirePositiveAmount(operation.getAmount());
 		int from = BillRules.requireBillId(operation.getSender(), "sender");
 
