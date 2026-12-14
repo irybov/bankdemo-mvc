@@ -29,6 +29,7 @@ import org.mockito.InjectMocks;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -44,8 +45,10 @@ class AccountDAOTest {
     private static final String OLD_PHONE = "0000000000";
     private static final String NEW_PHONE = "9999999999";
 
-    @PersistenceContext
-    private EntityManager entityManager;
+//    @PersistenceContext
+//    private EntityManager entityManager;
+	@Autowired
+	private TestEntityManager entityManager;
 
     @Autowired
     private AccountDAO accountDAO;
@@ -54,9 +57,9 @@ class AccountDAOTest {
 
     @BeforeEach
     void setUp() {
-        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
 
         admin = new Account("Admin", "Adminov", OLD_PHONE, "adminov@greenmail.io",
                 LocalDate.of(2001, Month.JANUARY, 1), "superadmin", true);
@@ -133,7 +136,7 @@ class AccountDAOTest {
         disabled.forEach(accountDAO::saveAccount);
         flushAndClear();
 
-        entityManager.createNativeQuery(
+        entityManager.getEntityManager().createNativeQuery(
                 "UPDATE {h-schema}accounts SET updated_at = :ts WHERE is_active = false")
                 .setParameter("ts", OffsetDateTime.now().minusMinutes(5L))
                 .executeUpdate();

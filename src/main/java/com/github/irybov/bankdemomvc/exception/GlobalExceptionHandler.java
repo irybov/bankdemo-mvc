@@ -3,6 +3,7 @@ package com.github.irybov.bankdemomvc.exception;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -24,63 +25,62 @@ import com.github.irybov.bankdemomvc.controller.BankController;
 import com.github.irybov.bankdemomvc.validation.ValidationErrorResponse;
 import com.github.irybov.bankdemomvc.validation.Violation;
 
-//@ControllerAdvice(basePackages = "com.github.irybov.bankdemossr.controller")
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @ControllerAdvice(basePackageClasses = {BankController.class, AuthController.class})
 public class GlobalExceptionHandler {
 
-	@ExceptionHandler(ConstraintViolationException.class)
-//	@ResponseBody
-//	ValidationErrorResponse onConstraintValidationException(ConstraintViolationException exc) {
-	ModelAndView handleConstraintValidation(ConstraintViolationException exc, HttpServletResponse response) {		
-				
-	    ValidationErrorResponse error = new ValidationErrorResponse();
-	    for(ConstraintViolation<?> violation : exc.getConstraintViolations()) {
-	    	error.getViolations().add(new Violation(violation.getMessage()));
-	    }
-//	    return error;
+    @ExceptionHandler(ConstraintViolationException.class)
+    ModelAndView handleConstraintValidation(ConstraintViolationException exc) {
+        log.warn("Constraint violation: {}", exc.getMessage());
 
-		ModelAndView mav = new ModelAndView("error");
-		List<Violation> violations = error.getViolations();
-		mav.addObject("violations", violations);
-		response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-		return mav;
-	}
-	
-	@ExceptionHandler(MethodArgumentNotValidException.class)
-	@ResponseBody
-	ResponseEntity<List<String>> handleMethodArgumentNotValid(MethodArgumentNotValidException exc) {		
-				
-	    List<String> errors = new ArrayList<String>();
-	    for(FieldError error : exc.getBindingResult().getFieldErrors()) {
-	        errors.add(error.getDefaultMessage());
-	    }
-		return new ResponseEntity<List<String>>(errors, HttpStatus.BAD_REQUEST);
-	}
-	
-	@ExceptionHandler(PaymentException.class)
-	ModelAndView handlePaymentException(HttpServletRequest request, HttpServletResponse response, 
-			PaymentException exc) {
-		
-		Map pathVariables = (Map) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
-		String id = (String) pathVariables.get("id");
-		
-		ModelAndView mav;
-		
-		if(request.getParameter("action").equals("transfer")) {
-			mav = new ModelAndView("bill/transfer");
-		}
-		else if(request.getParameter("action").equals("external")) {
-			mav = new ModelAndView("bill/external");
-		}
-		else {
-			mav = new ModelAndView("bill/payment");
-		}
-		mav.addObject("id", Integer.parseInt(id));
-		mav.addObject("action", request.getParameter("action"));
-		mav.addObject("balance", request.getParameter("balance"));
-		mav.addObject("message", exc.getMessage());
-		response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-		return mav;		
-	}
+        List<Violation> violations = exc.getConstraintViolations().stream()
+                .map(v -> new Violation(v.getMessage()))
+                .collect(Collectors.toList());
+
+        ModelAndView mav = new ModelAndView("error");
+        mav.addObject("violations", violations);
+        mav.setStatus(HttpStatus.BAD_REQUEST);
+        return mav;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseBody
+    ResponseEntity<List<String>> handleMethodArgumentNotValid(MethodArgumentNotValidException exc) {
+        List<String> errors = exc.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .collect(Collectors.toList());
+
+        log.warn("Validation failed: {}", errors);
+        return ResponseEntity.badRequest().body(errors);
+    }
+
+    @ExceptionHandler(PaymentException.class)
+    ModelAndView handlePaymentException(HttpServletRequest request, PaymentException exc) {
+        log.error("Payment processing error: {}", exc.getMessage(), exc);
+
+        String action = request.getParameter("action");
+        String viewName;
+        if ("transfer".equals(action)) {
+            viewName = "bill/transfer";
+        } else if ("external".equals(action)) {
+            viewName = "bill/external";
+        } else {
+            viewName = "bill/payment";
+        }
+
+        ModelAndView mav = new ModelAndView(viewName);
+        Map<?, ?> pathVariables = (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        if (pathVariables != null && pathVariables.get("id") != null) {
+            mav.addObject("id", Integer.parseInt(pathVariables.get("id").toString()));
+        }
+
+        mav.addObject("action", action);
+        mav.addObject("balance", request.getParameter("balance"));
+        mav.addObject("message", exc.getMessage());
+        mav.setStatus(HttpStatus.BAD_REQUEST); // или INTERNAL_SERVER_ERROR, если это сбой шлюза
+        return mav;
+    }
 	
 }

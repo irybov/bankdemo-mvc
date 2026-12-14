@@ -22,7 +22,7 @@ public class AccountDAO {
 
 	public void saveAccount(Account account) {
 		entityManager.persist(account);
-		entityManager.flush();
+//		entityManager.flush();
 	}
 	
 	public void updateAccount(Account account) {

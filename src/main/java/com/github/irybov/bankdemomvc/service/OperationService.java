@@ -1,6 +1,7 @@
 package com.github.irybov.bankdemomvc.service;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -19,7 +20,7 @@ public interface OperationService {
 				.currency(currency)
 				.sender(sender)
 				.recipient(recipient)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
 	};
@@ -30,7 +31,7 @@ public interface OperationService {
 				.action(action)
 				.currency(currency)
 				.recipient(recipient)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
 	};
@@ -41,13 +42,12 @@ public interface OperationService {
 				.action(action)
 				.currency(currency)
 				.sender(sender)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
 	};
 	public OperationResponse getOne(long id);
 	public List<OperationResponse> getAll(int id);
-//	public Page<OperationResponseDTO> getPage(int id, OperationPage page);
 	public Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable);
 	public void save(Operation operation);

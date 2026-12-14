@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.entity.Login;
@@ -25,8 +26,10 @@ import com.github.irybov.bankdemomvc.entity.LoginSuccess;
 @DataJpaTest
 class LoginJPATest {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+//    @PersistenceContext
+//    private EntityManager entityManager;
+	@Autowired
+	private TestEntityManager entityManager;
 
     @Autowired
     private LoginJPA loginJPA;

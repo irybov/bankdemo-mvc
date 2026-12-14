@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.github.irybov.bankdemomvc.entity.Account;
@@ -27,8 +28,10 @@ import com.github.irybov.bankdemomvc.entity.LoginSuccess;
 @Import(LoginDAO.class)
 class LoginDAOTest {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+//    @PersistenceContext
+//    private EntityManager entityManager;
+	@Autowired
+	private TestEntityManager entityManager;
 
     @Autowired
     private LoginDAO loginDAO;

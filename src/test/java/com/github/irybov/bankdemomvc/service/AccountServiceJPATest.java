@@ -251,7 +251,7 @@ class AccountServiceJPATest {
 			exc.printStackTrace();
 		}		
 		ArgumentCaptor<Account> argumentCaptor = ArgumentCaptor.forClass(Account.class);
-		org.mockito.BDDMockito.then(accountJPA).should().saveAndFlush(argumentCaptor.capture());
+		org.mockito.BDDMockito.then(accountJPA).should().save(argumentCaptor.capture());
         
 		given(accountJPA.findByPhone(phone)).willReturn(Optional.ofNullable(adminEntity));
 		try {
@@ -277,11 +277,11 @@ class AccountServiceJPATest {
 		.isThrownBy(() -> {accountService.saveAccount(accountRequestDTO);});
 		
 		accountRequestDTO.setBirthday(LocalDate.now().minusYears(20L));		
-		doThrow(new DataIntegrityViolationException(null)).when(accountJPA).saveAndFlush(adminEntity);
+		doThrow(new DataIntegrityViolationException(null)).when(accountJPA).save(adminEntity);
 		
 		assertThatExceptionOfType(DataIntegrityViolationException.class)
 		.isThrownBy(() -> {accountService.saveAccount(accountRequestDTO);});
-		org.mockito.BDDMockito.then(accountJPA).should().saveAndFlush(adminEntity);
+		org.mockito.BDDMockito.then(accountJPA).should().save(adminEntity);
 	}
     
     @AfterEach

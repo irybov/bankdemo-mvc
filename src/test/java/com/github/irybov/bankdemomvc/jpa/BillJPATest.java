@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,8 +34,10 @@ import com.github.irybov.bankdemomvc.entity.Bill;
 @DataJpaTest
 class BillJPATest {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+//    @PersistenceContext
+//    private EntityManager entityManager;
+	@Autowired
+	private TestEntityManager entityManager;
 
     @Autowired
     private AccountJPA accountJPA;
@@ -50,9 +53,9 @@ class BillJPATest {
 
     @BeforeEach
     void setUp() {
-        entityManager.createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
 
         account = accountJPA.save(new Account(
                 "Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io",

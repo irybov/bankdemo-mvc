@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,8 +33,6 @@ public class AccountServiceJPA implements AccountService {
 
 	@Autowired
 	private ModelMapper modelMapper;
-//	@Autowired
-//	AccountServiceJPA accountService;
 	@Autowired
 	private AccountJPA accountJPA;
 	
@@ -42,11 +41,10 @@ public class AccountServiceJPA implements AccountService {
 	private BillService billService;
 
 	@Autowired
-	private BCryptPasswordEncoder bCryptPasswordEncoder;
+	private PasswordEncoder bCryptPasswordEncoder;
 	
 	public void saveAccount(AccountRequest accountRequest) throws RuntimeException {
 		
-//		LocalDate birthday = LocalDate.parse(accountRequestDTO.getBirthday());
 		if (accountRequest.getBirthday().until(LocalDate.now(), ChronoUnit.YEARS) < 18) {
 			throw new RegistrationException("You must be 18+ to register");
 		}
@@ -55,12 +53,7 @@ public class AccountServiceJPA implements AccountService {
 		account.setPassword(bCryptPasswordEncoder.encode(accountRequest.getPassword()));
 		account.addRole(Role.CLIENT);
 		
-		try {
-			accountJPA.saveAndFlush(account);
-		}
-		catch (RuntimeException exc) {
-			throw new DataIntegrityViolationException(exc.getMessage());
-		}
+		accountJPA.save(account);
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)

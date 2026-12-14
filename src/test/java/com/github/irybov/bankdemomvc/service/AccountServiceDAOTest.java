@@ -36,6 +36,7 @@ import org.mockito.Spy;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 //import org.mockito.junit.jupiter.MockitoExtension;
@@ -279,9 +280,9 @@ class AccountServiceDAOTest {
 		.isThrownBy(() -> {accountService.saveAccount(accountRequestDTO);});
 		
 		accountRequestDTO.setBirthday(LocalDate.now().minusYears(20L));		
-		doThrow(new PersistenceException()).when(accountDAO).saveAccount(adminEntity);
+		doThrow(new DataIntegrityViolationException(null)).when(accountDAO).saveAccount(adminEntity);
 		
-		assertThatExceptionOfType(PersistenceException.class)
+		assertThatExceptionOfType(DataIntegrityViolationException.class)
 		.isThrownBy(() -> {accountService.saveAccount(accountRequestDTO);});
 		org.mockito.BDDMockito.then(accountDAO).should().saveAccount(adminEntity);
 	}

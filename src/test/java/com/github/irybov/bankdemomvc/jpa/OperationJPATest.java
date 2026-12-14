@@ -32,14 +32,12 @@ import com.github.irybov.bankdemomvc.util.OperationSpecification;
 
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql("/test-operations-h2.sql")
-//@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
 class OperationJPATest {
 	
 	@Autowired
 	private OperationJPA operationJPA;
 
-	//@Execution(ExecutionMode.CONCURRENT)
 	@ParameterizedTest
 	@CsvSource({"1, 1, 3", "2, 2, 2", "3, 3, 3"})
 	void test_findBySenderOrRecipientOrderByIdDesc(int sender, int recipient, int quantity) {
@@ -47,11 +45,10 @@ class OperationJPATest {
 	    Comparator<Operation> compareById = Comparator.comparing(Operation::getId).reversed();	
 		List<Operation> operations =
 				operationJPA.findBySenderOrRecipientOrderByIdDesc(sender, recipient);
-		assertThat(operations.size()).isEqualTo(quantity);
+		assertThat(operations).hasSize(quantity);
 		assertThat(operations).isSortedAccordingTo((compareById));
 	}
 	
-	//@Execution(ExecutionMode.CONCURRENT)
 	@ParameterizedTest
 	@MethodSource("params")
 	void test_findAllBySpecs(int id, String action, double minval, double maxval,
@@ -91,7 +88,7 @@ class OperationJPATest {
 			.build();
 		
 		Operation entity = operationJPA.saveAndFlush(operation);
-		assertThat(entity.getId() == 1);
+		assertThat(entity.getId()).isNotNull().isPositive();
 	}
 	
 }

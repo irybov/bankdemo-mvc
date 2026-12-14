@@ -31,7 +31,6 @@ public class Operation {
 	@Column(updatable = false)
 	private Long id;
 	
-//	@Builder.Default
 	@Column(updatable = false)
 	private OffsetDateTime createdAt;
 	

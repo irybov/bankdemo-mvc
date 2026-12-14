@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -40,6 +42,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +76,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -164,6 +168,10 @@ public class BankDemoBootApplicationIT {
 	
     @Autowired
     private ApplicationContext context;
+    
+    @SpyBean
+    @Qualifier("accountServiceAlias")
+    private AccountService accountService;
 	
 	private WireMockServer wireMockServer;
 	@Value("${external.payment-service}")
@@ -909,16 +917,18 @@ public class BankDemoBootApplicationIT {
 				.andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE));
 		}
 		
-		@Disabled
-		@Test
-		void clients_not_found_exception() throws Exception {
-			
-			MvcResult result = mockMVC.perform(get("/accounts/list/all"))
-				.andExpect(request().asyncStarted())
-				.andReturn();
-					
-			mockMVC.perform(asyncDispatch(result))
-				.andExpect(status().isInternalServerError());
+		@ParameterizedTest
+		@NullAndEmptySource
+		void clients_empty_or_null_returns_ok(List<AccountResponse> emptyClients) throws Exception {
+		    doReturn(emptyClients).when(accountService).getAll();
+
+		    MvcResult result = mockMVC.perform(get("/accounts/list/all"))
+		            .andExpect(request().asyncStarted())
+		            .andReturn();
+
+		    mockMVC.perform(asyncDispatch(result))
+		            .andExpect(status().isOk())
+		            .andExpect(header().string(HttpHeaders.CONTENT_ENCODING, "gzip"));
 		}
 	    
 		@Test
@@ -1003,8 +1013,8 @@ public class BankDemoBootApplicationIT {
 				.andReturn();
 				
 			mockMVC.perform(asyncDispatch(result))
-				.andExpect(status().isCreated())
-				.andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE));
+				.andExpect(status().isOk())
+				.andExpect(content().contentType("text/csv;charset=UTF-8"));
 		}
 		
 		@Test
@@ -1015,7 +1025,7 @@ public class BankDemoBootApplicationIT {
 				.andReturn();
 					
 			mockMVC.perform(asyncDispatch(result))
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isNotFound())
 				.andExpect(content().bytes(new byte[0]));
 		}
 		
@@ -1525,7 +1535,7 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "0.00")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(model().size(4))
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "deposit"))
@@ -1539,7 +1549,7 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "0.00")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(model().size(4))
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "withdraw"))
@@ -1555,7 +1565,7 @@ public class BankDemoBootApplicationIT {
 								    .param("bank", "Penkov")
 								    .param("recipient", "22")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "external"))
 				.andExpect(model().attribute("balance", "10.00"))
@@ -1588,7 +1598,7 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "10.01")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(model().size(4))
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "withdraw"))
@@ -1604,7 +1614,7 @@ public class BankDemoBootApplicationIT {
 								    .param("bank", "Penkov")
 								    .param("recipient", "22")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(model().size(4))
 				.andExpect(model().attribute("id", 1))
 				.andExpect(model().attribute("action", "external"))
@@ -1625,7 +1635,7 @@ public class BankDemoBootApplicationIT {
 							    .param("balance", "10.00")
 							    .param("amount", "10.00")
 			)
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isBadRequest())
 			.andExpect(model().size(4))
 			.andExpect(model().attribute("id", 1))
 			.andExpect(model().attribute("action", "transfer"))
@@ -1680,7 +1690,7 @@ public class BankDemoBootApplicationIT {
 										.param("balance", "10.00")
 										.param("amount", "10.00")
 					)
-					.andExpect(status().isInternalServerError())
+					.andExpect(status().isBadRequest())
 					.andExpect(model().size(4))
 					.andExpect(model().attribute("id", 1))
 					.andExpect(model().attribute("action", "transfer"))

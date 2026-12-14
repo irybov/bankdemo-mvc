@@ -33,33 +33,22 @@ public class OperationServiceJPA implements OperationService {
 	public OperationResponse getOne(long id) {
 		return modelMapper.map(operationJPA.getById(id), OperationResponse.class);
 	}
+	
 	public List<OperationResponse> getAll(int id) {
-
 		return operationJPA.findBySenderOrRecipientOrderByIdDesc(id, id)
 				.stream()
 				.map(source -> modelMapper.map(source, OperationResponse.class))
 				.collect(Collectors.toList());
 	}
-/*	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public Page<OperationResponseDTO> getPage(int id, OperationPage page){
-		
-		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
-				Sort.by("id").descending());
-		return operationRepository.findBySenderOrRecipient(id, id, pageable)
-				.map(OperationResponseDTO::new);
-	}*/
+	
 	public Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable){
-		
-//		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
-//											page.getSortDirection(), page.getSortBy());
-		
 		return operationJPA.findAll(OperationSpecification.orderBy
 					(OperationSpecification.hasAction(action)
 				.and(OperationSpecification.hasOwner(id))
 				.and(OperationSpecification.amountBetween(minval, maxval))
 				.and(OperationSpecification.dateBetween(mindate, maxdate))), pageable)
-					.map(source -> modelMapper.map(source, OperationResponse.class));
+				.map(source -> modelMapper.map(source, OperationResponse.class));
 	}
 	
 	@Transactional(readOnly = false, propagation = Propagation.MANDATORY, rollbackFor = Exception.class)

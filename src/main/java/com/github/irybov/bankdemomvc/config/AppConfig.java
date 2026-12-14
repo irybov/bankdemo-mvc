@@ -91,16 +91,37 @@ public class AppConfig {
         return new AccountValidator();
     }
     
-    @Bean
-    @Primary
-    public Executor asyncExecutor() {
-    	final int cores = Runtime.getRuntime().availableProcessors();
-    	final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-    	executor.setCorePoolSize(cores);
+    @Bean(destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor webTaskExecutor() {
+        final int cores = Runtime.getRuntime().availableProcessors();
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(cores);
         executor.setMaxPoolSize(cores * 5);
         executor.setQueueCapacity(cores * 10);
-    	executor.initialize();
-    	return new DelegatingSecurityContextAsyncTaskExecutor(executor);
+        executor.setThreadNamePrefix("web-async-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(10);
+        executor.initialize();
+        return executor;
+    }
+
+    @Bean
+    @Primary
+    public Executor asyncExecutor(ThreadPoolTaskExecutor webTaskExecutor) {
+        return new DelegatingSecurityContextAsyncTaskExecutor(webTaskExecutor);
+    }
+
+    @Bean(name = "schedulerTaskExecutor", destroyMethod = "shutdown")
+    public Executor schedulerTaskExecutor() {
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(5);
+        executor.setThreadNamePrefix("job-unlock-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(15);
+        executor.initialize();
+        return executor;
     }
     
     @Bean

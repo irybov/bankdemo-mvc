@@ -39,7 +39,7 @@ public class UnlockService {
             AccountDAO dao,
             ActiveImpl activeImpl,
             PlatformTransactionManager txManager
-    ) {
+    ){
         this(jpa, dao, activeImpl, readOnlyTemplate(txManager), new TransactionTemplate(txManager));
     }
 
@@ -63,9 +63,10 @@ public class UnlockService {
         return template;
     }
 
-    @Async
+    @Async("schedulerTaskExecutor")
     @Scheduled(fixedRate = 1, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public void unlock() {
+    	
         ImplMode mode = activeImpl.get();
         OffsetDateTime threshold = UnlockPolicy.unlockThreshold(OffsetDateTime.now());
 

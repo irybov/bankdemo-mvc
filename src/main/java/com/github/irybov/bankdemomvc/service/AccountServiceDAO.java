@@ -12,7 +12,9 @@ import javax.persistence.PersistenceException;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,8 +34,6 @@ public class AccountServiceDAO implements AccountService {
 
 	@Autowired
 	private ModelMapper modelMapper;
-//	@Autowired
-//	AccountServiceDAO accountService;
 	@Autowired
 	private AccountDAO accountDAO;
 	
@@ -42,11 +42,10 @@ public class AccountServiceDAO implements AccountService {
 	private BillService billService;
 	
 	@Autowired
-	private BCryptPasswordEncoder bCryptPasswordEncoder;
+	private PasswordEncoder bCryptPasswordEncoder;
 	
 	public void saveAccount(AccountRequest accountRequest) throws RuntimeException {
 		
-//		LocalDate birthday = LocalDate.parse(accountRequestDTO.getBirthday());
 		if (accountRequest.getBirthday().until(LocalDate.now(), ChronoUnit.YEARS) < 18) {
 			throw new RegistrationException("You must be 18+ to register");
 		}
@@ -56,10 +55,10 @@ public class AccountServiceDAO implements AccountService {
 		account.addRole(Role.CLIENT);
 		
 		try {
-			accountDAO.saveAccount(account);
+		    accountDAO.saveAccount(account);
 		}
-		catch (RuntimeException exc) {
-			throw new PersistenceException(exc.getMessage());
+		catch (PersistenceException exc) {
+		    throw new DataIntegrityViolationException(exc.getMessage(), exc);
 		}
 	}
 	

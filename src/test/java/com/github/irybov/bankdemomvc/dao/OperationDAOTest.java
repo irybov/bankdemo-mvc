@@ -18,8 +18,11 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,21 +36,24 @@ import com.github.irybov.bankdemomvc.page.OperationPage;
 
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql("/test-operations-h2.sql")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+//@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Import(OperationDAO.class)
 @DataJpaTest
 class OperationDAOTest {
 	
-	@PersistenceContext
-	private EntityManager entityManager;	
-	@InjectMocks
+//	@PersistenceContext
+//	private EntityManager entityManager;
+	@Autowired
+	private TestEntityManager entityManager;
+//	@InjectMocks
+	@Autowired
 	private OperationDAO operationDAO;
-	
+/*	
 	@BeforeAll
 	void prepare() {
 		ReflectionTestUtils.setField(operationDAO, "entityManager", entityManager);
 	}
-
-	//@Execution(ExecutionMode.CONCURRENT)
+*/
 	@ParameterizedTest
 	@CsvSource({"1, 3", "2, 2", "3, 3"})
 	void test_getAll(int id, int quantity) {
@@ -58,7 +64,6 @@ class OperationDAOTest {
 		assertThat(operations).isSortedAccordingTo((compareById));
 	}
 
-	//@Execution(ExecutionMode.CONCURRENT)
 	@ParameterizedTest
 	@MethodSource("params")
 	void test_getPage(int id, String action, double minval, double maxval,
@@ -92,8 +97,12 @@ class OperationDAOTest {
 			.bank("Demo")
 			.build();
 		
-		entityManager.persist(operation);
-		assertThat(operation.getId() == 1);
+	    operationDAO.save(operation);
+	    entityManager.flush();
+	    entityManager.clear();
+
+	    assertThat(operation.getId()).isNotNull().isPositive();
+	    assertThat(operationDAO.getById(operation.getId())).isNotNull();
 	}
 	
 }

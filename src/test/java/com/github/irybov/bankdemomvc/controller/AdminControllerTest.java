@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -27,6 +28,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -46,6 +48,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -59,6 +63,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.core.Authentication;
@@ -232,30 +237,20 @@ class AdminControllerTest {
 		return bytes;
 	}
 	
-	@Test
-	void clients_not_found_exception() throws Exception {
-		
-		when(accountService.getAll()).thenReturn(new ArrayList<AccountResponse>());
-		
-		MvcResult result = mockMVC.perform(get("/accounts/list/all"))
-			.andExpect(request().asyncStarted())
-			.andReturn();
-			
-		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isInternalServerError());
-		
-		
-		when(accountService.getAll()).thenReturn(null);
-		
-		result = mockMVC.perform(get("/accounts/list/all"))
-			.andExpect(request().asyncStarted())
-			.andReturn();
-			
-		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isInternalServerError());
-		
-		
-	    verify(accountService, times(2)).getAll();
+	@ParameterizedTest
+	@NullAndEmptySource
+	void clients_empty_or_null_returns_ok(List<AccountResponse> emptyClients) throws Exception {
+	    when(accountService.getAll()).thenReturn(emptyClients);
+
+	    MvcResult result = mockMVC.perform(get("/accounts/list/all"))
+	            .andExpect(request().asyncStarted())
+	            .andReturn();
+
+	    mockMVC.perform(asyncDispatch(result))
+	            .andExpect(status().isOk())
+	            .andExpect(header().string(HttpHeaders.CONTENT_ENCODING, "gzip"));
+
+	    verify(accountService, times(1)).getAll();
 	}
 	
 	@Test
@@ -399,56 +394,44 @@ class AdminControllerTest {
 			.andReturn();
 		
 		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isCreated())
-			.andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE))
+			.andExpect(status().isOk())
+			.andExpect(content().contentType("text/csv;charset=UTF-8"))
 			.andExpect(content().bytes(data_2_csv_converter(futureBill.join(), futureOperations.join())));
 		
 		verify(operationService).getAll(anyInt());
 		verify(billService).getBillDTO(anyInt());
 	}	
-	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) {
+	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) throws IOException {
+	    AccountResponse account = bill.getOwner();
 
-		AccountResponse account = bill.getOwner();
-		
-		String[] owner = {account.getName(), account.getSurname(), account.getPhone()};		
-		List<String[]> data = new ArrayList<>();
-		data.add(owner);
-		data.add(new String[0]);
-		
-		String[] info = {bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt()
-				.toString()};
-		data.add(info);
-		data.add(new String[0]);
-		
-		String[] header = {"Action", "Amount", "When", "Recipient", "Sender", "Bank"};
-		data.add(header);
-//		data.add(new String[0]);		
-		
-		for(OperationResponse operation : operations) {
-			String[] row = {operation.getAction(),
-							String.valueOf(operation.getAmount()),
-							operation.getCreatedAt().toString(),
-							String.valueOf(operation.getRecipient()),
-							String.valueOf(operation.getSender()),
-							operation.getBank()};
-			data.add(row);
-		}
-		
-		byte[] byteArray = null;
-		try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-				OutputStreamWriter osw = new OutputStreamWriter(baos);
-				PrintWriter pw = new PrintWriter(osw);
-				BufferedWriter bw = new BufferedWriter(pw);
-				CSVWriter writer = new CSVWriter(bw);) {
-			writer.writeAll(data);
-			writer.flush();
-			byteArray = baos.toByteArray();
-		}
-		catch (IOException exc) {
-//			log.error(exc.getMessage(), exc);
-		}
-		
-		return byteArray;
+	    List<String[]> data = new ArrayList<>();
+	    data.add(new String[]{account.getName(), account.getSurname(), account.getPhone()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt().toString()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{"Action", "Amount", "When", "Recipient", "Sender", "Bank"});
+
+	    for (OperationResponse operation : operations) {
+	        data.add(new String[]{
+	                operation.getAction(),
+	                String.valueOf(operation.getAmount()),
+	                operation.getCreatedAt().toString(),
+	                String.valueOf(operation.getRecipient()),
+	                String.valueOf(operation.getSender()),
+	                operation.getBank()
+	        });
+	    }
+
+	    try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+	         Writer osw = new OutputStreamWriter(baos, StandardCharsets.UTF_8);
+	         Writer bw = new BufferedWriter(osw);
+	         CSVWriter writer = new CSVWriter(bw)) {
+	        writer.writeAll(data);
+	        writer.flush();
+	        return baos.toByteArray();
+	    }
 	}
 	
 	@Test
@@ -467,7 +450,7 @@ class AdminControllerTest {
 			.andReturn();
 			
 		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isNotFound())
 			.andExpect(content().bytes(new byte[0]));
 			
 		verify(operationService).getAll(anyInt());
