@@ -159,7 +159,6 @@ public class AuthController extends BaseController {
 
 	@ApiOperation("Acivates account by email link")
 	@GetMapping("/activate/{tail}")
-//	@Validated
 	@CrossOrigin(originPatterns = "*", methods = RequestMethod.GET, allowCredentials="true")
 	public String activateAccount(@PathVariable 
 			@NotBlank(message = "Path variable must not be blank") 

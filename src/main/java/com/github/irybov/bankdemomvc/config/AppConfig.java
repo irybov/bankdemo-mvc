@@ -137,5 +137,7 @@ public class AppConfig {
     }
     
     @Bean
-    public HttpSessionEventPublisher httpSessionEventPublisher() {return new HttpSessionEventPublisher();}
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+    	return new HttpSessionEventPublisher();
+    }
 }
