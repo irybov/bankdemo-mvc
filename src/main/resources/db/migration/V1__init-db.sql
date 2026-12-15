@@ -1,8 +1,8 @@
 CREATE SCHEMA IF NOT EXISTS bankdemo;
 CREATE TABLE IF NOT EXISTS bankdemo.accounts(
 	id SERIAL PRIMARY KEY,
-	created_at TIMESTAMP,
-	updated_at TIMESTAMP,
+	created_at TIMESTAMP WITH TIME ZONE,
+	updated_at TIMESTAMP WITH TIME ZONE,
 	is_active BOOLEAN NOT NULL,
 	name VARCHAR(20) NOT NULL,
 	surname VARCHAR(40) NOT NULL,
@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS bankdemo.accounts(
 );
 CREATE TABLE IF NOT EXISTS bankdemo.bills(
 	id SERIAL PRIMARY KEY,
-	created_at TIMESTAMP,
-	updated_at TIMESTAMP,
+	created_at TIMESTAMP WITH TIME ZONE,
+	updated_at TIMESTAMP WITH TIME ZONE,
 	is_active BOOLEAN NOT NULL,
 	balance NUMERIC(19,2) NOT NULL,
 	currency VARCHAR(3) NOT NULL CONSTRAINT currencychk CHECK (CHAR_LENGTH(currency) = 3),
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS bankdemo.bills(
 );
 CREATE TABLE IF NOT EXISTS bankdemo.operations(
 	id BIGSERIAL PRIMARY KEY,
-	created_at TIMESTAMP NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
 	amount DOUBLE PRECISION NOT NULL,
 	action VARCHAR(10) NOT NULL,
 	currency VARCHAR(3) NOT NULL CONSTRAINT currencychk CHECK (CHAR_LENGTH(currency) = 3),
@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS bankdemo.operations(
 );
 CREATE TABLE IF NOT EXISTS bankdemo.roles(
 	role VARCHAR(10) NOT NULL,
-	account_id INTEGER REFERENCES bankdemo.accounts(id) NOT NULL
+	account_id INTEGER REFERENCES bankdemo.accounts(id) NOT NULL,
+	PRIMARY KEY (account_id, role)
 );
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

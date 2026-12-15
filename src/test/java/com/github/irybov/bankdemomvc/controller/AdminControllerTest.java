@@ -267,6 +267,20 @@ class AdminControllerTest {
 	}
 	
 	@Test
+	void returns_conflict_when_account_is_locked() throws Exception {
+		
+	    when(accountService.changeStatus(anyInt()))
+	            .thenThrow(new CannotAcquireLockException("Lock timeout"));
+
+	    mockMVC.perform(patch("/accounts/status/{id}", "0").with(csrf()))
+	            .andExpect(status().isConflict())
+	            .andExpect(header().string("Retry-After", "1"))
+	            .andExpect(content().string(containsString("locked")));
+	    
+	    verify(accountService).changeStatus(anyInt());
+	}
+	
+	@Test
 	void can_change_bill_status() throws Exception {
 		
 		when(billService.changeStatus(anyInt())).thenReturn(false);
@@ -281,10 +295,10 @@ class AdminControllerTest {
 	@Test
 	void returns_conflict_when_bill_is_locked() throws Exception {
 		
-	    when(billService.changeStatus(1))
+	    when(billService.changeStatus(anyInt()))
 	            .thenThrow(new CannotAcquireLockException("Lock timeout"));
 
-	    mockMVC.perform(patch("/bills/status/{id}", "1").with(csrf()))
+	    mockMVC.perform(patch("/bills/status/{id}", "0").with(csrf()))
 	            .andExpect(status().isConflict())
 	            .andExpect(header().string("Retry-After", "1"))
 	            .andExpect(content().string(containsString("locked")));

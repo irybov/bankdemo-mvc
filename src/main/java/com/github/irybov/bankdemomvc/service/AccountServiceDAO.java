@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import javax.persistence.EntityNotFoundException;
 import javax.persistence.NoResultException;
 import javax.persistence.PersistenceException;
 
@@ -79,7 +80,7 @@ public class AccountServiceDAO implements AccountService {
 		return modelMapper.map(getAccount(phone), AccountResponse.class);
 	}
 //	@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-	Account getAccount(String phone) throws NoResultException {
+	Account getAccount(String phone) {
 		Account account = accountDAO.getAccount(phone);
 		if(account == null) {
 			throw new NoResultException("Account with phone " + phone + " not found");
@@ -90,6 +91,20 @@ public class AccountServiceDAO implements AccountService {
 	public AccountResponseDTO getById(int id) {
 		return new AccountResponseDTO(accountDAO.getById(id));
 	}*/
+	Account getAccount(int id) {
+	    Account account = accountDAO.getAccountForUpdate(id);
+	    if (account == null) {
+	        throw new EntityNotFoundException("Target account with id: " + id + " not found");
+	    }
+		return account;
+	}
+	
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockForUpdate(int id) {
+		getAccount(id);
+	}
+	
 	@Transactional(propagation = Propagation.MANDATORY)
 	void updateAccount(Account account) {
 		accountDAO.updateAccount(account);
@@ -147,13 +162,8 @@ public class AccountServiceDAO implements AccountService {
 
 	public Boolean changeStatus(int id) {
 		
-		Account account = accountDAO.getById(id);
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
+		Account account = getAccount(id);
+		account.setActive(!account.isActive());
 		updateAccount(account);
 		return account.isActive();
 	}

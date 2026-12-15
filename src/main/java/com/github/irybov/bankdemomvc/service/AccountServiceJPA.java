@@ -72,7 +72,7 @@ public class AccountServiceJPA implements AccountService {
 		return modelMapper.map(getAccount(phone), AccountResponse.class);
 	}
 //	@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-	Account getAccount(String phone) throws EntityNotFoundException {
+	Account getAccount(String phone) {
 		Optional<Account> optional = accountJPA.findByPhone(phone);
 		Account account = optional.orElseThrow(() -> 
 				new EntityNotFoundException("Account with phone " + phone + " not found"));
@@ -85,6 +85,17 @@ public class AccountServiceJPA implements AccountService {
 		Account account = accountRepository.getById(id);
 		return new AccountResponseDTO(account);
 	}*/
+	Account getAccount(int id) {
+	    return accountJPA.findByIdForUpdate(id)
+	            .orElseThrow(() -> new EntityNotFoundException("Target account with id: " + id + " not found"));
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockForUpdate(int id) {
+	    getAccount(id);
+	}
+	
 	@Transactional(propagation = Propagation.MANDATORY)
 	void updateAccount(Account account) {
 		accountJPA.save(account);
@@ -143,14 +154,8 @@ public class AccountServiceJPA implements AccountService {
 
 	public Boolean changeStatus(int id) {
 
-		Optional<Account> optional = accountJPA.findById(id);
-		Account account = optional.get();
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
+		Account account = getAccount(id);
+		account.setActive(!account.isActive());
 		updateAccount(account);
 		return account.isActive();
 	}

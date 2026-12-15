@@ -1,10 +1,12 @@
 package com.github.irybov.bankdemomvc.dao;
 
+import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.hibernate.Hibernate;
@@ -43,6 +45,27 @@ public class AccountDAO {
 				.getResultStream().findFirst().orElse(null);
 //				.getSingleResult();
 	}
+		
+	public Account getAccountForUpdate(int id) {
+		setLockTimeout(3000);
+	    return entityManager.find(Account.class, id, LockModeType.PESSIMISTIC_WRITE);
+	}
+	
+	private void setLockTimeout(int timeoutMs) {
+		Session session = entityManager.unwrap(Session.class);
+		session.doWork(connection -> {
+			String dbProduct = connection.getMetaData().getDatabaseProductName();
+			try (Statement stmt = connection.createStatement()) {
+				if ("PostgreSQL".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCAL lock_timeout = '" + timeoutMs + "ms'");
+				}
+				else if ("H2".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCK_TIMEOUT " + timeoutMs);
+				}
+			}
+		});
+	}
+		
 	public Account getById(int id) {
 		return entityManager.find(Account.class, id);
 	}

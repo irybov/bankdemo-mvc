@@ -12,14 +12,23 @@ import com.github.irybov.bankdemomvc.exception.PaymentException;
 public interface BillService {
 
 	void saveBill(Bill bill);
+	
 	void deleteBill(int id);
+	
 	void deposit(Operation operation) ;
+	
 	void withdraw(Operation operation);
+	
 	void transfer(Operation operation);
+	
 	void external(Operation operation);
+	
 	void outward(Operation operation) ;
+	
 	boolean changeStatus(int id);
+	
 	BillResponse getBillDTO(int id);
+	
 	List<BillResponse> getAll(int id);
 	
     default void lockForUpdate(int id) {

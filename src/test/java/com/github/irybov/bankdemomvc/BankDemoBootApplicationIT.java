@@ -952,6 +952,48 @@ public class BankDemoBootApplicationIT {
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
 		}
+		
+		@Test
+		@Transactional(propagation = Propagation.NOT_SUPPORTED)
+		@Sql(statements = "SELECT 1")
+		void returns_conflict_when_account_is_locked() throws Exception {
+		    int targetAccountId = 1;
+		    CountDownLatch lockAcquired = new CountDownLatch(1);
+		    CountDownLatch releaseLock = new CountDownLatch(1);
+		    ExecutorService executor = Executors.newSingleThreadExecutor();
+
+		    try {
+		        Future<?> lockerTask = executor.submit(() -> {
+		            TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+		            txTemplate.executeWithoutResult(status -> {
+		                accountService.lockForUpdate(targetAccountId);
+		                lockAcquired.countDown();
+		                try {
+		                    releaseLock.await(10, TimeUnit.SECONDS);
+		                }
+		                catch (InterruptedException e) {
+		                    Thread.currentThread().interrupt();
+		                }
+		            });
+		        });
+
+		        assertTrue(lockAcquired.await(5, TimeUnit.SECONDS), "Background thread failed to acquire lock");
+
+		        mockMVC.perform(patch("/accounts/status/{id}", targetAccountId).with(csrf()))
+		                .andExpect(status().isConflict())
+		                .andExpect(header().string("Retry-After", "1"))
+		                .andExpect(content().string(containsString("locked")));
+
+		        releaseLock.countDown();
+		        lockerTask.get(5, TimeUnit.SECONDS);
+		    }
+		    finally {
+		        executor.shutdownNow();
+		        if (dataSource instanceof HikariDataSource) {
+		            ((HikariDataSource) dataSource).getHikariPoolMXBean().softEvictConnections();
+		        }
+		    }
+		}
 
 		@Test
 		void can_change_bill_status() throws Exception {

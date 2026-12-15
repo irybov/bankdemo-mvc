@@ -31,4 +31,8 @@ public interface AccountService {
     List<AccountResponse> getAll();
 
     AccountResponse getFullDTO(String phone);
+    
+    default void lockForUpdate(int id) {
+        throw new UnsupportedOperationException("lockForUpdate is not implemented");
+    }
 }
