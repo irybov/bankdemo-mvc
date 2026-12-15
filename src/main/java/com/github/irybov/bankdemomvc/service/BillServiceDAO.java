@@ -156,4 +156,10 @@ public class BillServiceDAO implements BillService {
 				.map(source -> modelMapper.map(source, BillResponse.class))
 				.collect(Collectors.toList());
 	}
+	
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockForUpdate(int id) {
+	    billDAO.getBillForUpdate(id);
+	}
 }

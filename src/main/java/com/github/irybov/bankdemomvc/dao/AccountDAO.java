@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
 
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
@@ -17,7 +18,7 @@ import com.github.irybov.bankdemomvc.security.Role;
 @Repository
 public class AccountDAO {
 
-	@Autowired
+	@PersistenceContext
 	private EntityManager entityManager;
 
 	public void saveAccount(Account account) {
@@ -83,7 +84,7 @@ public class AccountDAO {
 	public List<Account> getByTime(boolean isActive, OffsetDateTime updatedAt) {		
 		return entityManager.createQuery
 				("SELECT a FROM Account a WHERE a.isActive=:isActive AND a.updatedAt<:updatedAt", 
-						Account.class)
+				Account.class)
 				.setParameter("isActive", isActive)
 				.setParameter("updatedAt", updatedAt)
 				.getResultList();

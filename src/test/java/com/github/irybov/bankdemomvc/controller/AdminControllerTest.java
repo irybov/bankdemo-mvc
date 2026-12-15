@@ -60,6 +60,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -274,6 +275,20 @@ class AdminControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(content().string(containsString("false")));
 		
+	    verify(billService).changeStatus(anyInt());
+	}
+	
+	@Test
+	void returns_conflict_when_bill_is_locked() throws Exception {
+		
+	    when(billService.changeStatus(1))
+	            .thenThrow(new CannotAcquireLockException("Lock timeout"));
+
+	    mockMVC.perform(patch("/bills/status/{id}", "1").with(csrf()))
+	            .andExpect(status().isConflict())
+	            .andExpect(header().string("Retry-After", "1"))
+	            .andExpect(content().string(containsString("locked")));
+	    
 	    verify(billService).changeStatus(anyInt());
 	}
 	

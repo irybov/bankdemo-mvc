@@ -21,4 +21,8 @@ public interface BillService {
 	boolean changeStatus(int id);
 	BillResponse getBillDTO(int id);
 	List<BillResponse> getAll(int id);
+	
+    default void lockForUpdate(int id) {
+        throw new UnsupportedOperationException("Not implemented");
+    }
 }

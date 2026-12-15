@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
@@ -58,6 +59,7 @@ import javax.persistence.EntityManager;
 import javax.persistence.EntityNotFoundException;
 import javax.persistence.PersistenceContext;
 import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
 
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
@@ -88,6 +90,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -113,6 +116,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -155,6 +159,7 @@ import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
+import com.zaxxer.hikari.HikariDataSource;
 
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @TestPropertySource("classpath:custom.properties")
@@ -172,6 +177,10 @@ public class BankDemoBootApplicationIT {
     @SpyBean
     @Qualifier("accountServiceAlias")
     private AccountService accountService;
+    
+    @SpyBean
+	@Qualifier("billServiceAlias")
+	private BillService billService;
 	
 	private WireMockServer wireMockServer;
 	@Value("${external.payment-service}")
@@ -875,6 +884,12 @@ public class BankDemoBootApplicationIT {
 	@Sql("/test-operations-h2.sql")
 	class AdminControllerIT{
 		
+		@Autowired
+		private PlatformTransactionManager transactionManager;
+		
+		@Autowired
+		private DataSource dataSource;
+		
 	    @Test
 		void can_get_admin_html() throws Exception {
 	    	
@@ -945,6 +960,58 @@ public class BankDemoBootApplicationIT {
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
 		}
+		
+		@Test
+		void returns_conflict_on_lock_exception() throws Exception {
+		    doThrow(new CannotAcquireLockException("Simulated lock timeout"))
+		            .when(billService).changeStatus(1);
+
+		    mockMVC.perform(patch("/bills/status/{id}", "1").with(csrf()))
+		            .andExpect(status().isConflict())
+		            .andExpect(content().string(containsString("locked")));
+		}
+
+		@Test
+		@Transactional(propagation = Propagation.NOT_SUPPORTED)
+		@Sql(statements = "SELECT 1")
+		void returns_conflict_when_bill_is_locked() throws Exception {
+		    int targetBillId = 1;
+		    CountDownLatch lockAcquired = new CountDownLatch(1);
+		    CountDownLatch releaseLock = new CountDownLatch(1);
+		    ExecutorService executor = Executors.newSingleThreadExecutor();
+
+		    try {
+		        Future<?> lockerTask = executor.submit(() -> {
+		            TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+		            txTemplate.executeWithoutResult(status -> {
+		                billService.lockForUpdate(targetBillId);
+		                lockAcquired.countDown();
+		                try {
+		                    releaseLock.await(10, TimeUnit.SECONDS);
+		                }
+		                catch (InterruptedException e) {
+		                    Thread.currentThread().interrupt();
+		                }
+		            });
+		        });
+
+		        assertTrue(lockAcquired.await(5, TimeUnit.SECONDS), "Background thread failed to acquire lock");
+
+		        mockMVC.perform(patch("/bills/status/{id}", targetBillId).with(csrf()))
+		                .andExpect(status().isConflict())
+		                .andExpect(header().string("Retry-After", "1"))
+		                .andExpect(content().string(containsString("locked")));
+
+		        releaseLock.countDown();
+		        lockerTask.get(5, TimeUnit.SECONDS);
+		    }
+		    finally {
+		        executor.shutdownNow();
+		        if (dataSource instanceof HikariDataSource) {
+		            ((HikariDataSource) dataSource).getHikariPoolMXBean().softEvictConnections();
+		        }
+		    }
+		}
 				
 		@Test
 		void input_mismatch_exception() throws Exception {
@@ -991,15 +1058,12 @@ public class BankDemoBootApplicationIT {
 			mockMVC.perform(get("/operations/list/{id}", "1")
 							.param("minval", "99.99")
 							.param("maxval", "500.01")
-//							.param("sort", "amount,asc")
-//							.param("sort", "id,desc")
 							.param("page", "1")
 							.param("size", "2")
 					)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.pageable").exists())
 				.andExpect(jsonPath("$.sort").exists())
-//				.andExpect(jsonPath("$['sort']['sorted']").value("true"))
 				.andExpect(jsonPath("$.content").isArray())
 				.andExpect(jsonPath("$.content.length()", is(1)));
 		}

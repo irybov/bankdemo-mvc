@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
 
 import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +17,7 @@ import com.github.irybov.bankdemomvc.entity.LoginSuccess;
 @Repository
 public class LoginDAO {
 	
-	@Autowired
+	@PersistenceContext
 	private EntityManager entityManager;
 	
 	public Login saveLogin(Login login) {

@@ -46,9 +46,13 @@ public interface OperationService {
 				.bank(bank)
 				.build();
 	}
+	
 	OperationResponse getOne(long id);
+	
 	List<OperationResponse> getAll(int id);
+	
 	Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable);
+	
 	void save(Operation operation);
 }
