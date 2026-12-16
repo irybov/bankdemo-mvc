@@ -280,7 +280,6 @@ public class AdminController extends BaseController {
 	@PatchMapping("/bills/status/{id}")
 	@ResponseBody
 	public String changeBillStatus(@PathVariable int id) {
-		
 		Boolean status = null;
 		status = billService.changeStatus(id);
 		log.info("Admin {} changes active status of bill {} to {}",

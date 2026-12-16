@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -59,6 +60,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.http.HttpHeaders;
 //import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
@@ -371,7 +374,6 @@ class BankControllerTest {
 		
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
 														.param("recipient", "XXX")
-//													    .param("id", "0")
 													    .param("action", "transfer")
 													    .param("balance", "0.00")
 					)
@@ -452,6 +454,55 @@ class BankControllerTest {
 			.andExpect(model().errorCount(2))
 			.andExpect(model().attributeExists("password"))
 			.andExpect(view().name("account/password"));
+	}
+	
+	@Test
+	void database_error_on_password_compare() throws Exception {
+		
+		pwDTO.setOldPassword("blackmamba");
+		pwDTO.setNewPassword("whitecorba");
+		
+		when(accountService.comparePassword(anyString(), anyString()))
+				.thenThrow(new DataRetrievalFailureException("Database connection failed"));
+		
+		mockMVC.perform(patch("/accounts/password/{phone}", phone).with(csrf())
+													.param("oldPassword", pwDTO.getOldPassword())
+													.param("newPassword", pwDTO.getNewPassword())
+					)
+			.andExpect(status().isInternalServerError())
+			.andExpect(model().size(2))
+			.andExpect(model().attributeExists("password"))
+			.andExpect(model().attribute("message", "Database error occurred. Password was not changed."))
+			.andExpect(model().attributeDoesNotExist("success"))
+			.andExpect(view().name("account/password"));
+		
+		verify(accountService).comparePassword(anyString(), anyString());
+		verify(accountService, never()).changePassword(anyString(), anyString());
+	}
+
+	@Test
+	void database_error_on_password_change() throws Exception {
+		
+		pwDTO.setOldPassword("blackmamba");
+		pwDTO.setNewPassword("whitecorba");
+		
+		when(accountService.comparePassword(anyString(), anyString())).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Failed to update password"))
+				.when(accountService).changePassword(anyString(), anyString());
+		
+		mockMVC.perform(patch("/accounts/password/{phone}", phone).with(csrf())
+													.param("oldPassword", pwDTO.getOldPassword())
+													.param("newPassword", pwDTO.getNewPassword())
+					)
+			.andExpect(status().isInternalServerError())
+			.andExpect(model().size(2))
+			.andExpect(model().attributeExists("password"))
+			.andExpect(model().attribute("message", "Database error occurred. Password was not changed."))
+			.andExpect(model().attributeDoesNotExist("success"))
+			.andExpect(view().name("account/password"));
+		
+		verify(accountService).comparePassword(anyString(), anyString());
+		verify(accountService).changePassword(anyString(), anyString());
 	}
 	
 	@Test

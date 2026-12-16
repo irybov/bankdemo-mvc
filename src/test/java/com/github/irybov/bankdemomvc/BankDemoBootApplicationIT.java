@@ -1404,7 +1404,6 @@ public class BankDemoBootApplicationIT {
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
 										.param("recipient", "XXX")
-//									    .param("id", "1")
 									    .param("action", "transfer")
 									    .param("balance", "10.00")
 					)
@@ -1471,6 +1470,21 @@ public class BankDemoBootApplicationIT {
 					.andExpect(model().errorCount(2))
 					.andExpect(model().attributeExists("password"))
 					.andExpect(view().name("account/password"));			
+		}
+		
+		@Test
+		void database_error_on_non_existent_phone() throws Exception {
+			
+			mockMVC.perform(patch("/accounts/password/{phone}", "9999999999").with(csrf())
+										.param("oldPassword", "supervixen")
+										.param("newPassword", "japanrocks")
+					)
+					.andExpect(status().isInternalServerError())
+					.andExpect(model().size(2))
+					.andExpect(model().attributeExists("password"))
+					.andExpect(model().attribute("message", "Database error occurred. Password was not changed."))
+					.andExpect(model().attributeDoesNotExist("success"))
+					.andExpect(view().name("account/password"));
 		}
 		
 		@Test

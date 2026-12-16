@@ -30,6 +30,7 @@ import javax.validation.ValidatorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 //import org.springframework.data.domain.Page;
 //import org.springframework.data.domain.Pageable;
@@ -496,7 +497,8 @@ public class BankController extends BaseController {
             String phone = bill.getOwner().getPhone();
             String payload = mapper.writeValueAsString(new EmitterPayload(id, amount));
             registry.send(phone, payload);
-        } catch (Exception exc) {
+        }
+        catch (Exception exc) {
             log.warn(exc.getMessage(), exc);
         }
     }
@@ -529,22 +531,15 @@ public class BankController extends BaseController {
 				response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 				return "account/password";
 			}
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}
-		
-		try {
 			accountService.changePassword(phone, passwordRequest.getNewPassword());
 		}
-		catch (PersistenceException exc) {
+		catch (DataAccessException | PersistenceException exc) {
 			log.error(exc.getMessage(), exc);
+			model.addAttribute("message", "Database error occurred. Password was not changed.");
+			response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			return "account/password";
 		}
-/*		if(authentication().getAuthorities().stream()
-				.anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
-			return "redirect:/accounts/search";
-		}
-		return "redirect:/accounts/show/{phone}";*/
+		
 		model.addAttribute("success", "Password changed");
 		log.info("User {} changes password to a new one", authentication().getName());
 		return "account/password";

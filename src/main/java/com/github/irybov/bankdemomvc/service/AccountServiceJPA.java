@@ -108,6 +108,7 @@ public class AccountServiceJPA implements AccountService {
 		}
 		return true;
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public Optional<String> getPhone(String phone){
 		return accountJPA.getPhone(phone);
@@ -153,7 +154,6 @@ public class AccountServiceJPA implements AccountService {
 	}
 
 	public Boolean changeStatus(int id) {
-
 		Account account = getAccount(id);
 		account.setActive(!account.isActive());
 		updateAccount(account);
@@ -164,7 +164,7 @@ public class AccountServiceJPA implements AccountService {
 	public List<AccountResponse> getAll() {		
 		return accountJPA.getAll()
 				.stream()
-				.sorted((a1, a2) -> a1.getId() - a2.getId())
+//				.sorted((a1, a2) -> a1.getId() - a2.getId())
 				.map(source -> modelMapper.map(source, AccountResponse.class))
 				.collect(Collectors.toList());
 	}

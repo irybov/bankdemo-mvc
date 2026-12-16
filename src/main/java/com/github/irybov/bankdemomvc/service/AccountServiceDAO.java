@@ -117,6 +117,7 @@ public class AccountServiceDAO implements AccountService {
 		}
 		return true;
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public Optional<String> getPhone(String phone){
 		return accountDAO.getPhone(phone);
@@ -154,6 +155,7 @@ public class AccountServiceDAO implements AccountService {
 		account.setPassword(bCryptPasswordEncoder.encode(password));
 		updateAccount(account);
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public boolean comparePassword(String oldPassword, String phone) {
 		Account account = getAccount(phone);
@@ -161,7 +163,6 @@ public class AccountServiceDAO implements AccountService {
 	}
 
 	public Boolean changeStatus(int id) {
-		
 		Account account = getAccount(id);
 		account.setActive(!account.isActive());
 		updateAccount(account);
