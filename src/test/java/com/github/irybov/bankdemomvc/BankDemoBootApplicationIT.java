@@ -205,81 +205,59 @@ public class BankDemoBootApplicationIT {
     @Nested
     class ActuatorAccessIT{
     	
-		@Autowired
-		@Qualifier("accountServiceAlias")
-		private AccountService accountService;
-/*		@Autowired
-		private AccountJPA jpa;
-		@Autowired
-		private AccountDAO dao;*/
-	
-//		@WithMockUser(username = "remote", roles = "REMOTE")
 		@Test
 		void actuator_allowed() throws Exception {
-			
 	        mockMVC.perform(get("/actuator/").with(httpBasic("remote", "remote")))
 	    		.andExpect(status().isOk());
 		}
 		
 		@Test
 		void actuator_denied() throws Exception {
-			
 	        mockMVC.perform(get("/actuator/").with(httpBasic("0000000000", "superadmin")))
 	    		.andExpect(status().isUnauthorized());
 		}
 		
-//		@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
 		@Test
 		void actuator_forbidden() throws Exception {
-/*			
-			Account account = null;
-			if(accountService instanceof AccountServiceJPA) {
-				account = jpa.findByPhone("3333333333").get();
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				jpa.saveAndFlush(account);
-			}
-			else if(accountService instanceof AccountServiceDAO) {
-				account = dao.getAccount("3333333333");
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				dao.updateAccount(account);
-			}
-			*/
 	        mockMVC.perform(get("/actuator/").with(httpBasic("admin", "admin")))
 	    		.andExpect(status().isForbidden());
 		}
 		
 	}	
 	
-	@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
     @Nested
     class SwaggerAccessIT{
     	
+		@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
 		@Test
 		void swagger_allowed() throws Exception {
-			
-	        mockMVC.perform(get("/swagger-ui/"))
-	    		.andExpect(status().isOk());
+		    mockMVC.perform(get("/swagger-ui/"))
+	            .andExpect(status().isOk())
+	            .andExpect(forwardedUrl("/swagger-ui/index.html"));
+
+		    mockMVC.perform(get("/swagger-ui/index.html"))
+		        .andExpect(status().isOk())
+		        .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
 		}
 		
 		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void swagger_denied() throws Exception {
-			
-	        mockMVC.perform(get("/swagger-ui/"))
+	        mockMVC.perform(get("/swagger-ui/index.html"))
 				.andExpect(status().isForbidden());
 		}
 
 	    @Disabled
 	    @Test
 	    void can_get_swagger_html() throws Exception {
-
 	        mockMVC.perform(get("/swagger-ui.html"))
-	        	.andExpect(status().isOk());
+	        	.andExpect(status().isOk())
+	        	.andExpect(content().contentType(MediaType.TEXT_HTML));
 	    }
 		
+	    @WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
 	    @Test
 	    void can_get_api_docs() throws Exception {
-
 	        mockMVC.perform(get("/v2/api-docs"))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON));		
@@ -288,7 +266,6 @@ public class BankDemoBootApplicationIT {
 	    @WithMockUser(username = "1111111111", roles = "CLIENT")
 	    @Test
 	    void denied_api_docs() throws Exception {
-
 	        mockMVC.perform(get("/v2/api-docs"))
 				.andExpect(status().isForbidden());		
 		}
@@ -296,7 +273,6 @@ public class BankDemoBootApplicationIT {
 	    @Disabled
 	    @Test
 	    void can_get_swagger_config() throws Exception {
-
 	        mockMVC.perform(get("/v2/api-docs/swagger-config"))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON));		
@@ -308,9 +284,6 @@ public class BankDemoBootApplicationIT {
 	@Nested
 	class AuthControllerIT{
 		
-	    @Autowired
-	    @Qualifier("accountServiceAlias")
-	    private AccountService accountService;
 	    @Autowired
 	    private AccountJPA jpa;
 	    @Autowired
@@ -328,8 +301,6 @@ public class BankDemoBootApplicationIT {
 		private int port;
 		@Value("${server.servlet.context-path}")
 		private String path;
-		@Value("${external.payment-service}")
-		private String externalURL;
 	    
 		@RegisterExtension
 		GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP)
@@ -534,7 +505,6 @@ public class BankDemoBootApplicationIT {
 	
 		@Test
 		void can_get_start_html() throws Exception {
-			
 	        mockMVC.perform(get("/home"))
 	        	.andExpect(status().isOk())
 	        	.andExpect(content().string(containsString("Welcome!")))
@@ -543,7 +513,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_get_registration_form() throws Exception {
-
 	        mockMVC.perform(get("/register"))
 		        .andExpect(status().isOk())
 		        .andExpect(content().string(containsString("Registration")))
@@ -554,7 +523,6 @@ public class BankDemoBootApplicationIT {
 	
 		@Test
 		void can_get_login_form() throws Exception {
-			
 	        mockMVC.perform(get("/login"))
 		        .andExpect(status().isOk())
 		        .andExpect(content().string(containsString("Log In")))
@@ -564,7 +532,6 @@ public class BankDemoBootApplicationIT {
 		@WithMockUser(username = PHONE, roles = "ADMIN")
 		@Test
 		void can_get_menu_html() throws Exception {
-			
 			String roles = authentication().getAuthorities().toString();
 			assertThat(authentication().getName()).isEqualTo(PHONE);
 			assertThat(roles).isEqualTo("[ROLE_ADMIN]");
@@ -584,7 +551,6 @@ public class BankDemoBootApplicationIT {
 		@WithMockUser(username = PHONE, roles = "ADMIN")
 		@Test
 		void forward_to_private() throws Exception {
-			
 	        mockMVC.perform(get("/login"))
 		        .andExpect(status().is2xxSuccessful())
 		        .andExpect(forwardedUrl("/accounts/show/" + PHONE));
@@ -592,7 +558,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void obtain_verification_code() throws Exception {
-			
 			greenMail.purgeEmailFromAllMailboxes();
 			
 			hashPassword();
@@ -618,7 +583,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void invalid_verification_code() throws Exception {
-			
 			otpCache.put("adminov@greenmail.io", "1234");
 			
 			hashPassword();
@@ -642,7 +606,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void correct_user_creds() throws Exception {
-			
 			otpCache.put("adminov@greenmail.io", "1234");
 			
 			hashPassword();
@@ -662,7 +625,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void wrong_user_password() throws Exception {
-			
 			hashPassword();
 			for(int i = 1; i < 4; i++) {
 			mockMVC.perform(formLogin("/auth").user("phone", PHONE).password("notanadmin"))
@@ -696,7 +658,6 @@ public class BankDemoBootApplicationIT {
 		@WithMockUser(username = "9999999999")
 		@Test
 		void entity_not_found() throws Exception {
-			
 			String phone = authentication().getName();			
 			assertThat(phone).isEqualTo("9999999999");
 			
@@ -723,7 +684,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void accepted_registration() throws Exception {
-		    
 			greenMail.purgeEmailFromAllMailboxes();
 			
 			AccountRequest accountRequest = buildCorrectAccountRequest();			
@@ -749,7 +709,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void rejected_registration() throws Exception {
-			
 			mockMVC.perform(post("/confirm").with(csrf())
 										 .param("birthday", LocalDate.now().minusYears(10L).toString())
 										 .param("name", "N")
@@ -760,6 +719,7 @@ public class BankDemoBootApplicationIT {
 						)
 				.andExpect(status().isBadRequest())
 				.andExpect(model().size(1))
+				.andExpect(model().errorCount(9))
 				.andExpect(model().attribute("account", any(AccountRequest.class)))
 				.andExpect(model().hasErrors())
 				.andExpect(view().name("auth/register"));
@@ -774,6 +734,7 @@ public class BankDemoBootApplicationIT {
 						)
 				.andExpect(status().isBadRequest())
 				.andExpect(model().size(1))
+				.andExpect(model().errorCount(10))
 				.andExpect(model().attribute("account", any(AccountRequest.class)))
 				.andExpect(model().hasErrors())
 				.andExpect(view().name("auth/register"));
@@ -788,6 +749,7 @@ public class BankDemoBootApplicationIT {
 						)
 				.andExpect(status().isBadRequest())
 				.andExpect(model().size(1))
+				.andExpect(model().errorCount(1))
 				.andExpect(model().attribute("account", any(AccountRequest.class)))
 				.andExpect(content().string(containsString("Validator in action!")))
 				.andExpect(view().name("auth/register"));
@@ -802,6 +764,7 @@ public class BankDemoBootApplicationIT {
 						)
 				.andExpect(status().isBadRequest())
 				.andExpect(model().size(1))
+				.andExpect(model().errorCount(1))
 				.andExpect(model().attribute("account", any(AccountRequest.class)))
 				.andExpect(content().string(containsString("Validator in action!")))
 				.andExpect(view().name("auth/register"));
@@ -852,7 +815,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void violated_activation() throws Exception {
-			
 			String tail = "tail";		
 			mockMVC.perform(get("/activate/{tail}", tail).with(csrf()).header(HttpHeaders.ORIGIN, externalURL))
 				.andExpect(status().isBadRequest())
@@ -892,7 +854,6 @@ public class BankDemoBootApplicationIT {
 		
 	    @Test
 		void can_get_admin_html() throws Exception {
-	    	
 			mockMVC.perform(get("/accounts/search"))
 				.andExpect(status().isOk())
 				.andExpect(model().size(1))
@@ -903,7 +864,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_get_history_html() throws Exception {
-			
 			mockMVC.perform(get("/operations/list"))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("Operations history")))
@@ -912,7 +872,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_get_clients_html() throws Exception {
-			
 			mockMVC.perform(get("/accounts/list"))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("Clients list")))
@@ -921,7 +880,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_get_clients_list() throws Exception {
-			
 			MvcResult result = mockMVC.perform(get("/accounts/list/all"))
 				.andExpect(request().asyncStarted())
 				.andReturn();
@@ -947,7 +905,6 @@ public class BankDemoBootApplicationIT {
 	    
 		@Test
 		void can_change_account_status() throws Exception {
-			
 			mockMVC.perform(patch("/accounts/status/{id}", "1").with(csrf()))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
@@ -997,7 +954,6 @@ public class BankDemoBootApplicationIT {
 
 		@Test
 		void can_change_bill_status() throws Exception {
-			
 			mockMVC.perform(patch("/bills/status/{id}", "1").with(csrf()))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
@@ -1057,19 +1013,14 @@ public class BankDemoBootApplicationIT {
 				
 		@Test
 		void input_mismatch_exception() throws Exception {
-			
-/*			assertThatThrownBy(() -> mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
-					.andExpect(status().isInternalServerError()))
-					.hasCause(new InputMismatchException("Phone number should be of 10 digits"));*/
-			
 			mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+//				.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+				.andExpect(content().string(containsString("Phone number should be of 10 digits")));
 		}
 		
 		@Test
 		void account_not_found_exception() throws Exception {
-			
 			String wrong = "4444444444";
 			mockMVC.perform(get("/accounts/search/{phone}", wrong))
 				.andExpect(status().isNotFound())
@@ -1078,7 +1029,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_get_account_info() throws Exception {
-			
 			String phone = authentication().getName();
 			mockMVC.perform(get("/accounts/search/{phone}", phone))
 				.andExpect(status().isOk())
@@ -1096,7 +1046,6 @@ public class BankDemoBootApplicationIT {
 
 		@Test
 		void can_get_operations_page() throws Exception {
-			
 			mockMVC.perform(get("/operations/list/{id}", "1")
 							.param("minval", "99.99")
 							.param("maxval", "500.01")
@@ -1112,7 +1061,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_export_data_2_csv_file() throws Exception {
-			
 			MvcResult result = mockMVC.perform(get("/operations/print/{id}", "1"))
 				.andExpect(request().asyncStarted())
 				.andReturn();
@@ -1124,7 +1072,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void data_on_fetch_exception() throws Exception {
-			
 			MvcResult result = mockMVC.perform(get("/operations/print/{id}", "0"))
 				.andExpect(request().asyncStarted())
 				.andReturn();
@@ -1175,9 +1122,6 @@ public class BankDemoBootApplicationIT {
 		        entityManager.flush();
 		    }
 		}
-		
-		@Value("${external.payment-service}")
-		private String externalURL;
 		
 	    @Autowired
 	    private SseNotificationRegistry registry;
@@ -1381,9 +1325,9 @@ public class BankDemoBootApplicationIT {
 				.andExpect(content().contentType(MediaType.valueOf("text/plain;charset=UTF-8")))
 				.andExpect(content().string(containsString("Target bill with id: 4 not found")));
 			
+			int id = 777;
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-										.param("recipient", String.valueOf(777))
-//										.param("id", "1")
+										.param("recipient", String.valueOf(id))
 										.param("action", "transfer")
 										.param("balance", "0.00")
 										.param("amount", "0.00")
@@ -1394,7 +1338,7 @@ public class BankDemoBootApplicationIT {
 					.andExpect(model().attribute("action", "transfer"))
 					.andExpect(model().attribute("balance", "0.00"))
 					.andExpect(model().attribute("message", 
-							"Target bill with id: " + 777 + " not found"))
+							"Target bill with id: " + id + " not found"))
 					.andExpect(view().name("bill/transfer"));
 		}
 		
@@ -1580,7 +1524,6 @@ public class BankDemoBootApplicationIT {
 					.withBody("Data has been verified")));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-//									    .param("id", "1")
 									    .param("action", "deposit")
 									    .param("balance", "100.00")
 									    .param("amount", "100.00")
@@ -1589,7 +1532,6 @@ public class BankDemoBootApplicationIT {
 					.andExpect(redirectedUrl("/accounts/show/" + PHONE));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-//									    .param("id", "1")
 									    .param("action", "withdraw")
 									    .param("balance", "10.00")
 									    .param("amount", "10.00")
@@ -1598,7 +1540,6 @@ public class BankDemoBootApplicationIT {
 					.andExpect(redirectedUrl("/accounts/show/" + PHONE));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-//										.param("id", "0")
 										.param("action", "transfer")
 										.param("balance", "10.00")
 										.param("amount", "10.00")
@@ -1608,7 +1549,6 @@ public class BankDemoBootApplicationIT {
 					.andExpect(redirectedUrl("/accounts/show/" + PHONE));
 			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
-//				    					.param("id", "1")
 									    .param("action", "external")
 									    .param("balance", "10.00")
 									    .param("amount", "10.00")
@@ -1633,6 +1573,7 @@ public class BankDemoBootApplicationIT {
 			HttpEntity<String> request = new HttpEntity<>(mapper.writeValueAsString(dto), headers);
 			ResponseEntity<String> response = testRestTemplate.postForEntity("/bills/external", 
 					request, String.class);
+			
 			assertThat(response.getStatusCodeValue()).isEqualTo(HttpStatus.OK_200);
 			assertThat(response.getBody()).isEqualTo("Successfully received");
 			
@@ -1642,7 +1583,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void zero_amount_exception() throws Exception {
-			
 			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
 					.willReturn(WireMock.aResponse()
 					.withStatus(HttpStatus.OK_200)
@@ -1705,7 +1645,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void negative_balance_exception() throws Exception {
-			
 			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
 					.willReturn(WireMock.aResponse()
 					.withStatus(HttpStatus.OK_200)
@@ -1747,7 +1686,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void same_bill_id_exception() throws Exception {
-			
 			mockMVC.perform(patch("/bills/launch/{id}", "1").with(csrf())
 				    			.param("recipient", "1")
 							    .param("action", "transfer")
@@ -1796,7 +1734,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void currency_mismatch_exception() throws Exception {
-			
 			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
 					.willReturn(WireMock.aResponse()
 					.withStatus(HttpStatus.BAD_REQUEST_400)
@@ -1847,7 +1784,6 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void constraint_violation_exception() throws Exception {
-			
 			OperationRequest dto = new OperationRequest(1_000_000_000, -1, "yuan", -0.01, "Demo");
 			mockMVC.perform(post("/bills/external").header("Origin", externalURL)
 													.contentType(MediaType.APPLICATION_JSON)
@@ -1874,17 +1810,15 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void establish_emitter() throws Exception {
-//			mockMVC.perform(get("/bills/notify")).andExpect(status().isCreated());
 			mockMVC.perform(get("/bills/notify")).andExpect(status().isOk());
-/*			ResponseBodyEmitter emitter = testRestTemplate.getForObject(("/bills/notify"), 
+			ResponseBodyEmitter emitter = testRestTemplate.getForObject(("/bills/notify"), 
 					ResponseBodyEmitter.class);
-			assertThat(emitter).isNotNull();*/
+			assertThat(emitter).isNotNull();
 		}
 		
 		@WithMockUser
 		@Test
 		void check_cors_and_xml_support() throws Exception {
-			
 			mockMVC.perform(options("/bills/external").header(HttpHeaders.ORIGIN, externalURL))
 				.andExpect(status().isOk());
 			

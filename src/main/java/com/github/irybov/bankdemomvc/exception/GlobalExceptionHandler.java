@@ -38,8 +38,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     ModelAndView handleConstraintValidation(ConstraintViolationException exc) {
+    	
         log.warn("Constraint violation: {}", exc.getMessage());
-
         List<Violation> violations = exc.getConstraintViolations().stream()
                 .map(v -> new Violation(v.getMessage()))
                 .collect(Collectors.toList());
@@ -53,25 +53,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseBody
     ResponseEntity<List<String>> handleMethodArgumentNotValid(MethodArgumentNotValidException exc) {
+    	
         List<String> errors = exc.getBindingResult().getFieldErrors().stream()
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.toList());
-
         log.warn("Validation failed: {}", errors);
         return ResponseEntity.badRequest().body(errors);
     }
 
     @ExceptionHandler(PaymentException.class)
     ModelAndView handlePaymentException(HttpServletRequest request, PaymentException exc) {
+    	
         log.error("Payment processing error: {}", exc.getMessage(), exc);
-
         String action = request.getParameter("action");
         String viewName;
         if ("transfer".equals(action)) {
             viewName = "bill/transfer";
-        } else if ("external".equals(action)) {
+        }
+        else if ("external".equals(action)) {
             viewName = "bill/external";
-        } else {
+        } 
+        else {
             viewName = "bill/payment";
         }
 

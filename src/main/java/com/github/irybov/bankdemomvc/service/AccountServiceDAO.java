@@ -75,6 +75,7 @@ public class AccountServiceDAO implements AccountService {
 				.collect(Collectors.toList()));*/
 		return dto;
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public AccountResponse getAccountDTO(String phone) {
 		return modelMapper.map(getAccount(phone), AccountResponse.class);

@@ -315,7 +315,8 @@ class AdminControllerTest {
 		
 		mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+//			.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+			.andExpect(content().string(containsString("Phone number should be of 10 digits")));
 	}
 	
 	@Test

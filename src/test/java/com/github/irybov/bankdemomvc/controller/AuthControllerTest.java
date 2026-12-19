@@ -471,6 +471,7 @@ class AuthControllerTest {
 	    mockMVC.perform(post("/confirm").with(csrf()).flashAttr("account", accountRequest))
 	        .andExpect(status().isBadRequest())
 	        .andExpect(model().size(1))
+	        .andExpect(model().errorCount(1))
 	        .andExpect(model().attributeExists("account"))
 	        .andExpect(model().hasErrors())
 	        .andExpect(view().name("auth/register"));

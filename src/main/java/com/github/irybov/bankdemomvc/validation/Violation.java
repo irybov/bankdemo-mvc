@@ -5,7 +5,4 @@ import lombok.Getter;
 
 @AllArgsConstructor
 @Getter
-public class Violation {
-
-	private final String message;
-}
+public class Violation {private final String message;}

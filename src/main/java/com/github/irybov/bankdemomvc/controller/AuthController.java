@@ -94,9 +94,7 @@ public class AuthController extends BaseController {
 	public String getLoginForm() {
 		
 		Authentication authentication = authentication();
-		if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {		
-			return "auth/login";
-		}
+		if (authentication == null || authentication instanceof AnonymousAuthenticationToken) return "auth/login";
 		return "forward:/accounts/show/" + authentication.getName();
 	}
 	

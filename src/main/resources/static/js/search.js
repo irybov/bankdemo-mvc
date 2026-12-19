@@ -126,7 +126,7 @@ $(document).ready(function(){
 	 					url: '/bankdemo/operations/print/'+rowID,
 	 	                success: function (data) {
 	 	                    //Convert the Byte Data to BLOB object.
-	 	                    var blob = new Blob([data], { type: "application/octetstream" });
+	 	                    var blob = new Blob([data], { type: "text/csv;charset=utf-8;" });
 	 	                    var fileName = 'Bill-'+rowID+'.csv';
 	 	                    //Check the Browser type and download the File.
 	 	                    var isIE = false || !!document.documentMode;

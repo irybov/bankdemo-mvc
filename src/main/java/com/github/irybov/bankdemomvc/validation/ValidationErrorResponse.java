@@ -8,7 +8,4 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor
 @Getter
-public class ValidationErrorResponse {
-
-	private List<Violation> violations = new ArrayList<>();
-}
+public class ValidationErrorResponse {private List<Violation> violations = new ArrayList<>();}

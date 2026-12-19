@@ -339,10 +339,8 @@ class BankControllerTest {
 	@Test
 	void owner_not_found() throws Exception {
 		
-		Random random = new Random();
-		int id = random.nextInt(Byte.MAX_VALUE);
-		when(billService.getBillDTO(id)).thenThrow(new EntityNotFoundException
-				("Target bill with id: " + id + " not found"));
+		int id = new Random().nextInt(Byte.MAX_VALUE);
+		when(billService.getBillDTO(id)).thenThrow(new EntityNotFoundException("Target bill with id: " + id + " not found"));
 		
 		mockMVC.perform(get("/bills/validate/{id}", String.valueOf(id)))
 			.andExpect(status().isNotFound())
@@ -352,7 +350,6 @@ class BankControllerTest {
 		
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
 														.param("recipient", String.valueOf(id))
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.00")

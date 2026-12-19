@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Currency;
 import java.util.HashSet;
 import java.util.List;
-//import java.util.EnumSet;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
@@ -32,8 +31,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
-//import org.springframework.data.domain.Page;
-//import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,8 +38,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.ui.ModelMap;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
-//import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -125,42 +122,29 @@ public class BankController extends BaseController {
 		if(!dir.exists()) new File(PATH).mkdir();	
 		File file = new File(PATH + SLASH + "currencies.txt");
 		
-//		if(file.exists() & file.length() > 2) {			
-			try(Scanner scanner = new Scanner(new FileReader(file))) {
-				while(scanner.hasNextLine()) {
-					String line = scanner.nextLine();
-					line.trim();
-					if(line.length() == 3) {
-						Currency currency = Currency.getInstance(line.toUpperCase());
-						currencies.add(currency);
-					}
-					else if(line.length() == 0) break;					
-					else throw new UncheckedIOException(
-							new IOException("Wrong data format inside currencies.txt file"));
+		try(Scanner scanner = new Scanner(new FileReader(file))) {
+			while(scanner.hasNextLine()) {
+				String line = scanner.nextLine();
+				line.trim();
+				if(line.length() == 3) {
+					Currency currency = Currency.getInstance(line.toUpperCase());
+					currencies.add(currency);
 				}
+				else if(line.length() == 0) break;					
+				else throw new UncheckedIOException(
+						new IOException("Wrong data format inside currencies.txt file"));
 			}
-			catch (IOException exc) {
-				log.error(exc.getMessage(), exc);
-				throw new UncheckedIOException(exc);
-			}
-/*		}
-		else {
-			Currency usd = Currency.getInstance("USD");
-			currencies.add(usd);
-			Currency eur = Currency.getInstance("EUR");
-			currencies.add(eur);
-			Currency gbp = Currency.getInstance("GBP");
-			currencies.add(gbp);
-			Currency rub = Currency.getInstance("RUB");
-			currencies.add(rub);
-		}*/
+		}
+		catch (IOException exc) {
+			log.error(exc.getMessage(), exc);
+			throw new UncheckedIOException(exc);
+		}
 	}
 	
 	@ApiOperation("Returns client's private html-page")
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping("/accounts/show/{phone}")
-	public String getClientPage(@PathVariable String phone, ModelMap modelMap,
-			HttpServletResponse response) {
+	public String getClientPage(@PathVariable String phone, ModelMap modelMap, HttpServletResponse response) {
 
 		String current = authentication().getName();
 		if(!current.equals(phone)) {
@@ -169,73 +153,29 @@ public class BankController extends BaseController {
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 			return "forward:/accounts/show/" + current;
 		}
-/*		try {
-			if(!accountService.verifyAccount(phone, current)) {
-				modelMap.addAttribute("message", "Security restricted information");
-				log.warn("User {} tries to get protected information", current);
-				return "forward:/accounts/show/" + current;
-			}
-		}
-		catch (Exception exc) {
-			log.error(exc.getMessage(), exc);
-		}*/
 		
-		AccountResponse account = null;
-		try {
-//			account = accountService.getAccountDTO(current);
-			account = accountService.getFullDTO(current);
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}
-//		List<BillResponseDTO> bills = accountService.getBills(account.getId());
+		AccountResponse account = accountService.getFullDTO(current);
 		modelMap.addAttribute("account", account);
-//		modelMap.addAttribute("bills", bills);
 		modelMap.addAttribute("bills", account.getBills());
 		modelMap.addAttribute("currencies", currencies);
 		log.info("User {} has enter own private area", account.getPhone());
 		return "account/private";
 	}
 	
-/*	@PostMapping("/accounts/show")
-	public String createBill(@RequestParam String currency, ModelMap modelMap) {
-
-		String phone = authentication().getName();
-		if(currency.isEmpty()) {
-			modelMap.addAttribute("message", "Please choose currency type");
-			return getAccount(phone, modelMap);
-		}	
-		accountService.addBill(phone, currency);
-		return "redirect:/accounts/show/{phone}";
-	}*/
 	@ApiOperation("Creates a new bill in database")
 	@ApiResponse(code = 201, message = "", response = BillResponse.class)
 	@PreAuthorize("hasRole('CLIENT')")
 	@PostMapping("/bills/add")
 	@ResponseBody
-	public BillResponse createBill(@RequestParam Map<String, String> params,
-			HttpServletResponse response) {
+	public BillResponse createBill(@RequestParam Map<String, String> params, HttpServletResponse response) {
 
 		log.info("Client {} creates new {} bill", params.get("phone"), params.get("currency"));
 //		if(params.get("currency").isEmpty()) return "Please choose currency type";
 //		if(params.get("phone").isEmpty()) phone = authentication().getName();		
-		BillResponse bill = null;
-		try {
-			bill = accountService.addBill(params.get("phone"), params.get("currency"));
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}
+		BillResponse bill = accountService.addBill(params.get("phone"), params.get("currency"));
 		response.setStatus(HttpServletResponse.SC_CREATED);
 		return bill;
 	}
-	
-/*	@PreAuthorize("hasRole('CLIENT')")
-	@DeleteMapping("/accounts/show/{phone}")
-	public String deleteBill(@PathVariable String phone, @RequestParam int id) {
-		billService.deleteBill(id);
-		return "forward:/accounts/show/{phone}";
-	}*/
 	
 	@ApiOperation("Deletes the existing bill from database")
 	@PreAuthorize("hasRole('CLIENT')")
@@ -289,7 +229,8 @@ public class BankController extends BaseController {
 	@ApiOperation("Operates money by specified action's type")
 	@PreAuthorize("hasRole('CLIENT')")
 	@PatchMapping("/bills/launch/{id}")
-	public String operateMoney(@PathVariable int id, 
+	public String operateMoney(
+			@PathVariable int id, 
 			@RequestParam(required=false) String recipient,
 			@RequestParam Map<String, String> params, ModelMap modelMap, 
 			RedirectAttributes redirectAttributes, HttpServletResponse response) {
@@ -318,98 +259,50 @@ public class BankController extends BaseController {
 		final String currency = billService.getBillDTO(id).getCurrency();
 		final Action action = Action.valueOf(params.get("action").toUpperCase());
 		Operation operation;
-		switch(action) {		
+		switch(action) {
+		
 		case DEPOSIT:
-//			try {
-				operation = operationService.deposit
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
-				billService.deposit(operation);
-				log.info("{} has been added to bill {}", params.get("amount"), id);
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/payment";*/
-//			}
+			operation = operationService.deposit
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
+			billService.deposit(operation);
+			log.info("{} has been added to bill {}", params.get("amount"), id);
 			break;
 			
 		case WITHDRAW:
-//			try {
-				operation = operationService.withdraw
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
-				billService.withdraw(operation);
-				log.info("{} has been taken from bill {}", params.get("amount"), id);
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/payment";*/
-//			}
+			operation = operationService.withdraw
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
+			billService.withdraw(operation);
+			log.info("{} has been taken from bill {}", params.get("amount"), id);
 			break;
 			
 		case TRANSFER:						
-//			try {
-				operation = operationService.transfer
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, "Demo");
-				billService.transfer(operation);
-				log.info("{} has been sent from {} to bill ", params.get("amount"), id, target);
+			operation = operationService.transfer
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, "Demo");
+			billService.transfer(operation);
+			log.info("{} has been sent from {} to bill ", params.get("amount"), id, target);
 
-				executorService.execute(() -> {activateEmitter(operation.getRecipient(), operation.getAmount());});
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/transfer";*/
-//			}
+			executorService.execute(() -> {activateEmitter(operation.getRecipient(), operation.getAmount());});
 			break;
 			
 		case EXTERNAL:
 			OperationRequest request = new OperationRequest(id, target, currency, 
 					Double.valueOf(params.get("amount")), params.get("bank"));
 			String json = null;
-			try {
-				json = mapper.writeValueAsString(request);
-			}
-			catch (JsonProcessingException exc) {
-				log.warn(exc.getMessage(), exc);
-			}
+			try {json = mapper.writeValueAsString(request);}
+			catch (JsonProcessingException exc) {log.warn(exc.getMessage(), exc);}
 			
 			try {
-//				RestTemplate restTemplate = new RestTemplate();
 				ResponseEntity<String> result = restTemplate.postForEntity(externalURL+"/verify", 
 						json, String.class);
 				
 				if(result.getStatusCodeValue() == 200) {
-//					try {
-						operation = operationService.transfer
-						(Double.valueOf(params.get("amount")), params.get("action"), currency, id, 
-								target, params.get("bank"));
-						billService.outward(operation);
-						log.info("{} has been sent to bill {} in bank {}", params.get("amount"), 
-								target, params.get("bank"));
-						redirectAttributes.addFlashAttribute("message", result.getBody());
-//					}
-//					catch (PaymentException exc) {
-/*						log.warn(exc.getMessage(), exc);
-						modelMap.addAttribute("id", id);
-						modelMap.addAttribute("action", params.get("action"));
-						modelMap.addAttribute("balance", params.get("balance"));
-						modelMap.addAttribute("message", exc.getMessage());
-						response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-						return "bill/external";*/
-//					}
+					operation = operationService.transfer
+					(Double.valueOf(params.get("amount")), params.get("action"), currency, id, 
+							target, params.get("bank"));
+					billService.outward(operation);
+					log.info("{} has been sent to bill {} in bank {}", params.get("amount"), 
+							target, params.get("bank"));
+					redirectAttributes.addFlashAttribute("message", result.getBody());
 				}
 				else {
 					log.warn(result.getBody());
@@ -421,16 +314,6 @@ public class BankController extends BaseController {
 					return "bill/external";
 				}
 			}
-/*			catch(HttpClientErrorException | HttpServerErrorException | 
-					UnknownHttpStatusCodeException exc) {
-				log.warn(exc.getResponseBodyAsString());
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getResponseBodyAsString());
-				response.setStatus(exc.getRawStatusCode());
-				return "bill/external";
-			}*/
 			catch(ResourceAccessException exc) {
 				log.error(exc.getMessage());
 				modelMap.addAttribute("id", id);
@@ -458,17 +341,6 @@ public class BankController extends BaseController {
 	@ResponseBody
 	public ResponseEntity<String> receiveMoney(@Valid @RequestBody OperationRequest dto) {	
 		
-/*		ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
-		Validator validator = factory.getValidator();
-		Set<ConstraintViolation<OperationRequest>> violations = validator.validate(dto);		
-		if(!violations.isEmpty()) {
-			List<String> messages = new ArrayList<>();
-			for (ConstraintViolation<OperationRequest> violation : violations) {
-				messages.add(violation.getMessage());
-			}			
-			return new ResponseEntity<List<String>>(messages, HttpStatus.BAD_REQUEST);
-		}*/
-		
 		try {
 			Operation operation = operationService.transfer
 			(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
@@ -482,7 +354,6 @@ public class BankController extends BaseController {
 		}
 		executorService.execute(() -> {activateEmitter(dto.getRecipient(), dto.getAmount());});
 		
-//		return new ResponseEntity<String>("Successfully recieved", HttpStatus.OK);
 		return ResponseEntity.ok().body(new String("Successfully received"));
 	}
 	
