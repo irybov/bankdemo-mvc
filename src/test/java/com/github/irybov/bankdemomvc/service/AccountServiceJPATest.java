@@ -181,6 +181,7 @@ class AccountServiceJPATest {
     	
     	List<Account> clients = new ArrayList<>();
     	Collections.addAll(clients, vixenEntity, blondeEntity, gingerEntity);
+    	clients.sort((a1, a2) -> a1.getId() - a2.getId());
     	
     	given(accountJPA.getAll()).willReturn(clients);
     	org.assertj.core.api.BDDAssertions.then(accountService.getAll()).hasSameSizeAs(clients)
@@ -192,9 +193,9 @@ class AccountServiceJPATest {
     @Test
     void can_change_status() {
     	
-    	given(accountJPA.findById(anyInt())).willReturn(Optional.of(adminEntity));
+    	given(accountJPA.findByIdForUpdate(anyInt())).willReturn(Optional.of(adminEntity));
     	then(accountService.changeStatus(anyInt())).isFalse();
-    	verify(accountJPA).findById(anyInt());
+    	verify(accountJPA).findByIdForUpdate(anyInt());
     }
     
     @Test

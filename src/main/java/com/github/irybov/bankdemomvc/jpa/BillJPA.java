@@ -17,9 +17,6 @@ import org.springframework.data.repository.query.Param;
 import com.github.irybov.bankdemomvc.entity.Bill;
 
 public interface BillJPA extends JpaRepository<Bill, Integer> {
-
-//	@Query("SELECT b FROM Bill b WHERE b.owner.id=:id")
-//	List<Bill> getAll(int id);
 	
 	List<Bill> findByOwnerId(int id);
 	

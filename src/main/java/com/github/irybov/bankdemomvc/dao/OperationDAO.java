@@ -44,31 +44,13 @@ public class OperationDAO {
 				.getResultList();
 	}
 	
-/*	public Page<Operation> getPage(int id, Pageable pageable){
-		
-		long count = (long) entityManager.createQuery("SELECT COUNT(o.id) FROM Operation o "
-				+ "WHERE o.sender=:id OR o.recipient=:id")
-				.setParameter("id", id)
-				.getSingleResult();
-		
-		List<Operation> operations = entityManager.createQuery
-				("SELECT o FROM Operation o WHERE o.sender=:id OR o.recipient=:id ORDER BY id DESC",
-				Operation.class)
-				.setParameter("id", id)
-				.setFirstResult(pageable.getPageNumber() * pageable.getPageSize())
-				.setMaxResults(pageable.getPageSize())
-				.getResultList();
-		
-		return new PageImpl<>(operations, pageable, count);
-	}*/
-	
 	public Page<Operation> getPage(int id, String action, double minval, double maxval, 
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable) {
 		
 	    CriteriaBuilder builder = entityManager.getCriteriaBuilder();
-
 	    CriteriaQuery<Operation> query = builder.createQuery(Operation.class);
 	    Root<Operation> root = query.from(Operation.class);
+	    
 	    query.select(root);
 	    query.where(buildPredicates(builder, root, id, action, minval, maxval, mindate, maxdate));
 	    query.orderBy(builder.desc(root.get(Operation_.ID)));

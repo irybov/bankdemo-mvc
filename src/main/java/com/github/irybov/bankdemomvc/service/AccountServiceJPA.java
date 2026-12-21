@@ -79,13 +79,6 @@ public class AccountServiceJPA implements AccountService {
 				new EntityNotFoundException("Account with phone " + phone + " not found"));
 		return account;
 	}
-/*	@Transactional(readOnly = true)
-	public AccountResponseDTO getById(int id) {
-//		Optional<Account> account = accountRepository.findById(id);
-//		return new AccountResponseDTO(account.get());
-		Account account = accountRepository.getById(id);
-		return new AccountResponseDTO(account);
-	}*/
 	Account getAccount(int id) {
 	    return accountJPA.findByIdForUpdate(id)
 	            .orElseThrow(() -> new EntityNotFoundException("Target account with id: " + id + " not found"));

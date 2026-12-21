@@ -195,9 +195,9 @@ class AccountServiceDAOTest {
     @Test
     void can_change_status() {
     	
-    	given(accountDAO.getById(anyInt())).willReturn(adminEntity);
+    	given(accountDAO.getAccountForUpdate(anyInt())).willReturn(adminEntity);
     	then(accountService.changeStatus(anyInt())).isFalse();
-    	verify(accountDAO).getById(anyInt());
+    	verify(accountDAO).getAccountForUpdate(anyInt());
     }
     
     @Test

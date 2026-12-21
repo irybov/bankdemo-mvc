@@ -88,10 +88,6 @@ public class AccountServiceDAO implements AccountService {
 		}
 		return account;
 	}
-/*	@Transactional(readOnly = true)
-	public AccountResponseDTO getById(int id) {
-		return new AccountResponseDTO(accountDAO.getById(id));
-	}*/
 	Account getAccount(int id) {
 	    Account account = accountDAO.getAccountForUpdate(id);
 	    if (account == null) {

@@ -86,8 +86,7 @@ public class LoginListener {
         if (!(event.getSource() instanceof UsernamePasswordAuthenticationToken)) {
             return;
         }
-        UsernamePasswordAuthenticationToken token =
-                (UsernamePasswordAuthenticationToken) event.getSource();
+        UsernamePasswordAuthenticationToken token = (UsernamePasswordAuthenticationToken) event.getSource();
 
         String sourceIp = null;
         if (token.getDetails() instanceof WebAuthenticationDetails) {

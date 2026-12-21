@@ -25,25 +25,20 @@ public class AccountDAO {
 
 	public void saveAccount(Account account) {
 		entityManager.persist(account);
-//		entityManager.flush();
 	}
 	
 	public void updateAccount(Account account) {
 	    if (account.getId() == null) entityManager.persist(account);
 	    else entityManager.merge(account);
 	}
-/*	
-	public void deleteAccount(Account account) {
-//		entityManager.remove(account);
-		entityManager.remove(entityManager.contains(account) ? account : entityManager.merge(account));
-	}
-*/
+	
 	public Account getAccount(String phone) {
 		return entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 	}
 		
 	public Account getAccountForUpdate(int id) {
@@ -74,6 +69,7 @@ public class AccountDAO {
 		return entityManager.createQuery("SELECT phone FROM Account WHERE phone=:check",
 				String.class)
 				.setParameter("check", check)
+				.setMaxResults(1)
 				.getResultStream().findFirst();
 //				.getSingleResult();
 	}
@@ -90,16 +86,18 @@ public class AccountDAO {
 		return entityManager.createQuery("SELECT a FROM Account a LEFT JOIN FETCH a.bills WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 	}
 	
 	public Account getWithRoles(String phone) {
 		Account account = entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 		if(account != null) Hibernate.initialize(account.getRoles());		
 		return account;
 	}

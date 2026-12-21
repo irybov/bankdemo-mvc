@@ -10,15 +10,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import com.github.irybov.bankdemomvc.entity.Operation;
 
-public interface OperationJPA extends JpaRepository<Operation, Long>,
-	JpaSpecificationExecutor<Operation> {
+public interface OperationJPA extends JpaRepository<Operation, Long>, JpaSpecificationExecutor<Operation> {
 
 	List<Operation> findBySenderOrRecipientOrderByIdDesc(int sender, int recipient);
-//	Page<Operation> findBySenderOrRecipient(int sender, int recipient, Pageable pageable);
-	
-/*	@Query("FROM Operation o WHERE o.action LIKE %:action% AND "
-			+ "(o.sender=:id OR o.recipient=:id)")
-	Page<Operation> findByActionLikeAndSenderOrRecipient
-	(String action, int id, Pageable pageable);*/
 	
 }

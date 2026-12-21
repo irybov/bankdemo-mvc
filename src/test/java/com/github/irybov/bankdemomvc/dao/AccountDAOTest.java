@@ -160,8 +160,7 @@ class AccountDAOTest {
     }
 
     private Account client(String name, String surname, String phone, String email, boolean active) {
-        Account acc = new Account(name, surname, phone, email,
-                LocalDate.of(1990, Month.JANUARY, 1), "secret", active);
+        Account acc = new Account(name, surname, phone, email, LocalDate.of(1990, Month.JANUARY, 1), "secret", active);
         acc.addRole(Role.CLIENT);
         return acc;
     }
