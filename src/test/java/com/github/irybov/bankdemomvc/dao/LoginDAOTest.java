@@ -7,9 +7,6 @@ import java.time.Month;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +16,6 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.github.irybov.bankdemomvc.entity.Account;
-import com.github.irybov.bankdemomvc.entity.Login;
 import com.github.irybov.bankdemomvc.entity.LoginFailure;
 import com.github.irybov.bankdemomvc.entity.LoginSuccess;
 

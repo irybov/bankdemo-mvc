@@ -9,24 +9,12 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCrypt;
@@ -36,11 +24,6 @@ import com.github.irybov.bankdemomvc.dao.AccountDAO;
 import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.jpa.AccountJPA;
 import com.github.irybov.bankdemomvc.misc.ImplMode;
-import com.github.irybov.bankdemomvc.security.AccountDetailsService;
-import com.github.irybov.bankdemomvc.security.Role;
-import com.github.irybov.bankdemomvc.service.AccountService;
-import com.github.irybov.bankdemomvc.service.AccountServiceDAO;
-import com.github.irybov.bankdemomvc.service.AccountServiceJPA;
 import com.github.irybov.bankdemomvc.util.ActiveImpl;
 
 @ExtendWith(MockitoExtension.class)

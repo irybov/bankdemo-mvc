@@ -5,26 +5,18 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
-import java.util.ArrayList;
 import java.util.Currency;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 import javax.annotation.PostConstruct;
 import javax.persistence.EntityNotFoundException;
 import javax.persistence.PersistenceException;
-import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.validation.ConstraintViolation;
 import javax.validation.Valid;
-import javax.validation.Validation;
-import javax.validation.Validator;
-import javax.validation.ValidatorFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,10 +30,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.ui.ModelMap;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -51,14 +41,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.client.UnknownHttpStatusCodeException;
-import org.springframework.web.servlet.HandlerMapping;
-import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -69,6 +53,7 @@ import com.github.irybov.bankdemomvc.controller.dto.OperationRequest;
 import com.github.irybov.bankdemomvc.controller.dto.PasswordRequest;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
+import com.github.irybov.bankdemomvc.exception.RegistrationException;
 import com.github.irybov.bankdemomvc.misc.Action;
 import com.github.irybov.bankdemomvc.misc.EmitterPayload;
 import com.github.irybov.bankdemomvc.misc.SseNotificationRegistry;
@@ -164,17 +149,29 @@ public class BankController extends BaseController {
 	
 	@ApiOperation("Creates a new bill in database")
 	@ApiResponse(code = 201, message = "", response = BillResponse.class)
+	@ApiResponses(value = 
+		{@ApiResponse(code = 200, message = "", response = BillResponse.class), 
+		 @ApiResponse(code = 400, message = "", response = String.class)})
 	@PreAuthorize("hasRole('CLIENT')")
 	@PostMapping("/bills/add")
 	@ResponseBody
 	public BillResponse createBill(@RequestParam Map<String, String> params, HttpServletResponse response) {
 
-		log.info("Client {} creates new {} bill", params.get("phone"), params.get("currency"));
-//		if(params.get("currency").isEmpty()) return "Please choose currency type";
-//		if(params.get("phone").isEmpty()) phone = authentication().getName();		
-		BillResponse bill = accountService.addBill(params.get("phone"), params.get("currency"));
-		response.setStatus(HttpServletResponse.SC_CREATED);
-		return bill;
+		String phone = params.get("phone");
+		String currency = params.get("currency");
+		
+		if(currencies.contains(Currency.getInstance(currency))) {
+			log.info("Client {} creates new {} bill", phone, currency);
+	//		if(params.get("currency").isEmpty()) return "Please choose currency type";
+	//		if(params.get("phone").isEmpty()) phone = authentication().getName();		
+			BillResponse bill = accountService.addBill(phone, currency);
+			response.setStatus(HttpServletResponse.SC_CREATED);
+			return bill;
+		}
+		else {
+			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			throw new RegistrationException("Wrong currency provided");
+		}
 	}
 	
 	@ApiOperation("Deletes the existing bill from database")
@@ -361,7 +358,6 @@ public class BankController extends BaseController {
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	public SseEmitter registerEmitter() {return registry.register(authentication().getName());}
-	
     private void activateEmitter(int id, double amount) {
         try {
             BillResponse bill = billService.getBillDTO(id);
@@ -415,17 +411,5 @@ public class BankController extends BaseController {
 		log.info("User {} changes password to a new one", authentication().getName());
 		return "account/password";
 	}
-
-/*	@GetMapping("/operations/list")
-	public String getOperations(@RequestParam int id, Model model) {
-		model.addAttribute("billId", id);
-		return "/account/history";
-	}
-	
-	@GetMapping("/operations/list/{id}")
-	@ResponseBody
-	public Page<OperationResponseDTO> get1page(@PathVariable int id, Pageable pageable) {
-		return operationService.getPage(id, pageable);
-	}*/
 	
 }

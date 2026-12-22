@@ -1,6 +1,7 @@
 package com.github.irybov.bankdemomvc.validation;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,7 +27,6 @@ import org.springframework.validation.Errors;
 
 import com.github.irybov.bankdemomvc.controller.dto.AccountRequest;
 import com.github.irybov.bankdemomvc.service.AccountService;
-import com.github.irybov.bankdemomvc.validation.AccountValidator;
 
 class AccountValidatorTest {
 

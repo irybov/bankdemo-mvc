@@ -1,15 +1,10 @@
 package com.github.irybov.bankdemomvc.exception;
 
-import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.ConstraintViolation;
 import javax.validation.ConstraintViolationException;
 
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -27,7 +22,6 @@ import org.springframework.web.servlet.ModelAndView;
 import com.github.irybov.bankdemomvc.controller.AdminController;
 import com.github.irybov.bankdemomvc.controller.AuthController;
 import com.github.irybov.bankdemomvc.controller.BankController;
-import com.github.irybov.bankdemomvc.validation.ValidationErrorResponse;
 import com.github.irybov.bankdemomvc.validation.Violation;
 
 import lombok.extern.slf4j.Slf4j;

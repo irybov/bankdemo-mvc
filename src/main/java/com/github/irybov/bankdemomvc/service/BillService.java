@@ -2,12 +2,9 @@ package com.github.irybov.bankdemomvc.service;
 
 import java.util.List;
 
-import javax.persistence.EntityNotFoundException;
-
 import com.github.irybov.bankdemomvc.controller.dto.BillResponse;
 import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
-import com.github.irybov.bankdemomvc.exception.PaymentException;
 
 public interface BillService {
 

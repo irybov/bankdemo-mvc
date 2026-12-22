@@ -1,7 +1,5 @@
 package com.github.irybov.bankdemomvc.misc;
 
-import java.math.BigDecimal;
-
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

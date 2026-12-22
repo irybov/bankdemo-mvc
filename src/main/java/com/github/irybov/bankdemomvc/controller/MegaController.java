@@ -3,7 +3,6 @@ package com.github.irybov.bankdemomvc.controller;
 import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.DefaultSingletonBeanRegistry;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,12 +11,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.github.irybov.bankdemomvc.misc.ImplMode;
-import com.github.irybov.bankdemomvc.security.AccountDetailsService;
-import com.github.irybov.bankdemomvc.security.LoginListener;
-import com.github.irybov.bankdemomvc.security.UnlockService;
-import com.github.irybov.bankdemomvc.service.AccountService;
-import com.github.irybov.bankdemomvc.service.BillService;
-import com.github.irybov.bankdemomvc.service.OperationService;
 import com.github.irybov.bankdemomvc.util.ActiveImpl;
 
 import io.swagger.annotations.Api;

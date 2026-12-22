@@ -20,12 +20,10 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.jdbc.Sql;
 
 import com.github.irybov.bankdemomvc.controller.dto.OperationResponse;
 import com.github.irybov.bankdemomvc.entity.Operation;
-import com.github.irybov.bankdemomvc.jpa.OperationJPA;
 import com.github.irybov.bankdemomvc.misc.Action;
 import com.github.irybov.bankdemomvc.page.OperationPage;
 import com.github.irybov.bankdemomvc.util.OperationSpecification;

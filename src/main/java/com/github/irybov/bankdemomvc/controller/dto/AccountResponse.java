@@ -11,7 +11,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-import com.github.irybov.bankdemomvc.entity.Account;
 
 import io.swagger.annotations.ApiModel;
 import lombok.Getter;

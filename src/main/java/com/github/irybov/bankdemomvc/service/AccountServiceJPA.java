@@ -11,8 +11,6 @@ import javax.persistence.EntityNotFoundException;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -62,9 +60,6 @@ public class AccountServiceJPA implements AccountService {
 		Account account = optional.orElseThrow(() -> 
 				new EntityNotFoundException("Account with phone " + phone + " not found"));
 		AccountResponse dto = modelMapper.map(account, AccountResponse.class);
-/*		dto.setBills(account.getBills().stream()
-				.map(source -> modelMapper.map(source, BillResponse.class))
-				.collect(Collectors.toList()));*/
 		return dto;
 	}
 	
@@ -107,13 +102,6 @@ public class AccountServiceJPA implements AccountService {
 	public Optional<String> getPhone(String phone){
 		return accountJPA.getPhone(phone);
 	}
-/*	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public List<BillResponse> getBills(int id){
-//		List<Bill> bills = accountRepository.getById(id).getBills();
-//		return bills.stream().map(BillResponseDTO::new).collect(Collectors.toList());		
-		return billService.getAll(id);
-		
-	}*/
 	
 	public BillResponse addBill(String phone, String currency) {
 		Account account = getAccount(phone);
@@ -123,18 +111,6 @@ public class AccountServiceJPA implements AccountService {
 		updateAccount(account);
 		return modelMapper.map(bill, BillResponse.class);
 	}
-	
-/*	public void changeStatus(String phone) throws Exception {
-		
-		Account account = accountService.getAccount(phone);
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
-		accountService.updateAccount(account);
-	}*/
 	
 	public void changePassword(String phone, String password) {
 		Account account = getAccount(phone);
@@ -158,7 +134,6 @@ public class AccountServiceJPA implements AccountService {
 	public List<AccountResponse> getAll() {		
 		return accountJPA.getAll()
 				.stream()
-//				.sorted((a1, a2) -> a1.getId() - a2.getId())
 				.map(source -> modelMapper.map(source, AccountResponse.class))
 				.collect(Collectors.toList());
 	}

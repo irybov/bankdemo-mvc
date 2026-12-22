@@ -19,13 +19,10 @@ import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
-//import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-//import org.springframework.web.servlet.config.annotation.CorsRegistry;
-//import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.github.irybov.bankdemomvc.security.CustomAuthenticationDetailsSource;
 
@@ -38,8 +35,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 	@Value("${server.port}")
 	private int port;
 	
-//	@Autowired
-//	private DataSource dataSource;
+//	  @Autowired
+//	  private DataSource dataSource;
 //    @Autowired
 //    private AuthenticationProvider authProvider;
 //    @Autowired

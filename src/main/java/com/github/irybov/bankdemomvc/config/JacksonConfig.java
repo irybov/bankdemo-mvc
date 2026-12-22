@@ -1,7 +1,5 @@
 package com.github.irybov.bankdemomvc.config;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
 import com.fasterxml.jackson.core.JsonParser.Feature;

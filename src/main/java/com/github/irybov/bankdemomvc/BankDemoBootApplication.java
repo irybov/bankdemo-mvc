@@ -5,7 +5,6 @@ import org.springframework.boot.actuate.autoconfigure.security.servlet.Managemen
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-//import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.boot.web.servlet.support.SpringBootServletInitializer;
 
 //@EnableWebMvc

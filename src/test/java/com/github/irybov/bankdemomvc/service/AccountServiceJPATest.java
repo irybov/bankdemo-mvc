@@ -2,9 +2,8 @@ package com.github.irybov.bankdemomvc.service;
 
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.BDDAssertions.then;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -48,8 +47,6 @@ import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.exception.RegistrationException;
 import com.github.irybov.bankdemomvc.jpa.AccountJPA;
 import com.github.irybov.bankdemomvc.security.Role;
-import com.github.irybov.bankdemomvc.service.AccountServiceJPA;
-import com.github.irybov.bankdemomvc.service.BillService;
 
 //@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 //@ExtendWith(MockitoExtension.class)

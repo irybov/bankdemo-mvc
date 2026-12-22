@@ -14,7 +14,6 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -70,9 +69,6 @@ public class AccountServiceDAO implements AccountService {
 			throw new NoResultException("Account with phone " + phone + " not found");
 		}
 		AccountResponse dto = modelMapper.map(account, AccountResponse.class);
-/*		dto.setBills(account.getBills().stream()
-				.map(source -> modelMapper.map(source, BillResponse.class))
-				.collect(Collectors.toList()));*/
 		return dto;
 	}
 	
@@ -135,18 +131,6 @@ public class AccountServiceDAO implements AccountService {
 		return modelMapper.map(bill, BillResponse.class);
 	}
 	
-/*	public void changeStatus(String phone) throws Exception {
-		
-		Account account = accountService.getAccount(phone);
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
-		accountService.updateAccount(account);
-	}*/
-	
 	public void changePassword(String phone, String password) {
 		Account account = getAccount(phone);
 		account.setPassword(bCryptPasswordEncoder.encode(password));
@@ -170,7 +154,6 @@ public class AccountServiceDAO implements AccountService {
 	public List<AccountResponse> getAll() {
 		return accountDAO.getAll()
 				.stream()
-//				.sorted((a1, a2) -> a1.getId() - a2.getId())
 				.map(source -> modelMapper.map(source, AccountResponse.class))
 				.collect(Collectors.toList());
 	}

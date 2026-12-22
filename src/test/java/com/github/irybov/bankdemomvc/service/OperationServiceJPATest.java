@@ -39,7 +39,6 @@ import com.github.irybov.bankdemomvc.controller.dto.OperationResponse;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.jpa.OperationJPA;
 import com.github.irybov.bankdemomvc.page.OperationPage;
-import com.github.irybov.bankdemomvc.service.OperationServiceJPA;
 
 class OperationServiceJPATest {
 	

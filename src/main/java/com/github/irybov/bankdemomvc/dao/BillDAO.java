@@ -1,16 +1,13 @@
 package com.github.irybov.bankdemomvc.dao;
 
 import java.sql.Statement;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.hibernate.Session;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import com.github.irybov.bankdemomvc.entity.Bill;

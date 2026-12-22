@@ -1,6 +1,5 @@
 package com.github.irybov.bankdemomvc.security;
 
-import java.util.Arrays;
 import java.util.Collections;
 
 import org.springframework.beans.factory.annotation.Autowired;

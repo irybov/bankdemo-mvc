@@ -16,9 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.github.irybov.bankdemomvc.controller.dto.BillResponse;
 import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
-import com.github.irybov.bankdemomvc.exception.PaymentException;
 import com.github.irybov.bankdemomvc.jpa.BillJPA;
-import com.github.irybov.bankdemomvc.jpa.OperationJPA;
 import com.github.irybov.bankdemomvc.util.BillRules;
 import com.github.irybov.bankdemomvc.util.OperationEvent;
 

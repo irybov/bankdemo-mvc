@@ -19,8 +19,7 @@ public class SecurityBeans {
 	protected PasswordEncoder bCryptPasswordEncoder() {return new BCryptPasswordEncoder(4);}
 
 	@Bean
-	protected AuthenticationEventPublisher authenticationEventPublisher
-		(ApplicationEventPublisher applicationEventPublisher) {
+	protected AuthenticationEventPublisher authenticationEventPublisher(ApplicationEventPublisher applicationEventPublisher) {
 		return new DefaultAuthenticationEventPublisher(applicationEventPublisher);
 	}
 	

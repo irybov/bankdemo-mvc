@@ -1,10 +1,6 @@
 package com.github.irybov.bankdemomvc.security;
 
-import java.util.Optional;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 //import org.springframework.context.ApplicationContext;
@@ -17,9 +13,6 @@ import com.github.irybov.bankdemomvc.dao.AccountDAO;
 import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.jpa.AccountJPA;
 import com.github.irybov.bankdemomvc.misc.ImplMode;
-import com.github.irybov.bankdemomvc.service.AccountService;
-import com.github.irybov.bankdemomvc.service.AccountServiceDAO;
-import com.github.irybov.bankdemomvc.service.AccountServiceJPA;
 import com.github.irybov.bankdemomvc.util.ActiveImpl;
 
 @Service

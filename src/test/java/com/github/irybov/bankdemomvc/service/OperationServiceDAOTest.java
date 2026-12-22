@@ -41,7 +41,6 @@ import com.github.irybov.bankdemomvc.controller.dto.OperationResponse;
 import com.github.irybov.bankdemomvc.dao.OperationDAO;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.page.OperationPage;
-import com.github.irybov.bankdemomvc.service.OperationServiceDAO;
 
 class OperationServiceDAOTest {
 
