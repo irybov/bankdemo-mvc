@@ -41,7 +41,7 @@ public class OperationDAO {
 				.getResultList();
 	}
 	
-	public Page<Operation> getPage(int id, String action, double minval, double maxval, 
+	public Page<Operation> getPage(int id, String action, Double minval, Double maxval, 
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable) {
 		
 	    CriteriaBuilder builder = entityManager.getCriteriaBuilder();

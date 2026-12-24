@@ -21,10 +21,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-//import org.junit.jupiter.api.parallel.Execution;
-//import org.junit.jupiter.api.parallel.ExecutionMode;
-//import org.junit.jupiter.api.TestInstance;
-//import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -36,7 +32,6 @@ import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-//import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.github.irybov.bankdemomvc.controller.dto.AccountRequest;
@@ -59,8 +54,6 @@ class AccountServiceDAOTest {
 	private BillService billService;
 	@Spy
 	private BCryptPasswordEncoder bCryptPasswordEncoder;
-//	@Mock
-//	AccountServiceDAO accountServiceDAO;
 	@Mock
 	private AccountDAO accountDAO;
 	@InjectMocks

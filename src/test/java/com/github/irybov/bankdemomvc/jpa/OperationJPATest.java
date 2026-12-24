@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-//import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -49,12 +48,11 @@ class OperationJPATest {
 	
 	@ParameterizedTest
 	@MethodSource("params")
-	void test_findAllBySpecs(int id, String action, double minval, double maxval,
+	void test_findAllBySpecs(int id, String action, Double minval, Double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, int quantity) {
 		
 		OperationPage page = new OperationPage();
-		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
-				page.getSortDirection(), page.getSortBy());
+		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(), page.getSortDirection(), page.getSortBy());
 		
 		ModelMapper modelMapper = new ModelMapper();
 		Page<OperationResponse> resultPage = operationJPA.findAll
@@ -67,10 +65,19 @@ class OperationJPATest {
 		assertThat(resultPage.getContent().size()).isEqualTo(quantity);
 	}
 	private static Stream<Arguments> params() {
-		return Stream.of(Arguments.of(1, "deposit",  100.00, 700.00,
-				OffsetDateTime.now().minusDays(1L), OffsetDateTime.now().plusDays(1L), 1),
-				Arguments.of(2, "transfer",  200.00, 900.00,
-						OffsetDateTime.now().minusDays(1L), OffsetDateTime.now().plusDays(1L), 2));
+		return Stream.of(
+				Arguments.of(1, "deposit", 100.00, 700.00,
+						OffsetDateTime.now().minusDays(1L), OffsetDateTime.now().plusDays(1L), 1),
+				Arguments.of(2, "transfer", 200.00, 900.00,
+						OffsetDateTime.now().minusDays(1L), OffsetDateTime.now().plusDays(1L), 2),
+				Arguments.of(3, null, null, null, 
+						OffsetDateTime.now().minusDays(1L), OffsetDateTime.now().plusDays(1L), 3),
+				Arguments.of(3, null, 500.00, null, null, null, 2),
+				Arguments.of(3, null, null, 700.00, null, null, 2),
+				Arguments.of(0, null, null, null, OffsetDateTime.now().plusDays(1L), null, 0),
+				Arguments.of(0, null, null, null, null, OffsetDateTime.now().minusDays(1L), 0),
+				Arguments.of(0, null, null, null, null, null, 4)
+			);
 	}
 	
 	@Test
