@@ -38,7 +38,7 @@ public class OperationServiceJPA implements OperationService {
 				.collect(Collectors.toList());
 	}
 	
-	public Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
+	public Page<OperationResponse> getPage(int id, String action, Double minval, Double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable){
 		return operationJPA.findAll(OperationSpecification.orderBy
 					(OperationSpecification.hasAction(action)

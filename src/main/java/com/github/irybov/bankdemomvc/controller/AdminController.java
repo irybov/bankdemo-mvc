@@ -203,22 +203,12 @@ public class AdminController extends BaseController {
 	        @ApiIgnore("Ignored because swagger ui shows the wrong params, instead they are explained in the implicit params")
 	        Pageable pageable) {
 
-	    OffsetDateTime dateFrom = (mindate != null ? mindate : LocalDate.of(1900, 1, 1))
-	            .atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-	    OffsetDateTime dateTo = (maxdate != null ? maxdate : LocalDate.now(ZoneOffset.UTC))
-	            .atTime(LocalTime.MAX).atOffset(ZoneOffset.UTC);
+		OffsetDateTime dateFrom = mindate != null ? OffsetDateTime.of(mindate, LocalTime.MIN, ZoneOffset.UTC) : null;
+		OffsetDateTime dateTo = maxdate != null ? OffsetDateTime.of(maxdate, LocalTime.MAX, ZoneOffset.UTC) : null;
 
 	    log.info("Admin {} requests list of operations with bill {}", authentication().getName(), id);
 
-	    return operationService.getPage(
-	            id,
-	            action != null ? action : "",
-	            minval != null ? minval : 0.0,
-	            maxval != null ? maxval : Double.MAX_VALUE,
-	            dateFrom,
-	            dateTo,
-	            pageable
-	    );
+	    return operationService.getPage(id, action, minval, maxval, dateFrom, dateTo,pageable);
 	}
 	
 	@ApiOperation("Exports bill's operations list to CSV file")

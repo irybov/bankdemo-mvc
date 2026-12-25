@@ -1,11 +1,13 @@
 package com.github.irybov.bankdemomvc.controller;
 
-import static org.hamcrest.CoreMatchers.any;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
+import static org.hamcrest.CoreMatchers.hasItems;
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -32,16 +34,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-//import java.util.ArrayList;
-//import java.util.Currency;
-//import java.util.HashSet;
-//import java.util.List;
+import java.util.Currency;
 import java.util.Random;
-import java.util.Set;
 import java.util.concurrent.Executor;
 
 import javax.persistence.EntityNotFoundException;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -59,7 +58,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.http.HttpHeaders;
-//import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -82,6 +80,7 @@ import com.github.irybov.bankdemomvc.entity.Account;
 import com.github.irybov.bankdemomvc.entity.Bill;
 import com.github.irybov.bankdemomvc.entity.Operation;
 import com.github.irybov.bankdemomvc.exception.PaymentException;
+import com.github.irybov.bankdemomvc.exception.RegistrationException;
 import com.github.irybov.bankdemomvc.misc.SseNotificationRegistry;
 import com.github.irybov.bankdemomvc.security.AccountDetailsService;
 import com.github.irybov.bankdemomvc.service.AccountService;
@@ -120,7 +119,6 @@ class BankControllerTest {
 	}
 	private String phone;
 	
-//	private static Set<Currency> currencies;
 	private static Account entity;
 	private static PasswordRequest pwDTO;
 	
@@ -135,17 +133,6 @@ class BankControllerTest {
 	
 	@BeforeAll
 	static void prepare() {
-/*		
-		currencies = new HashSet<>();
-		Currency usd = Currency.getInstance("USD");
-		currencies.add(usd);
-		Currency eur = Currency.getInstance("EUR");
-		currencies.add(eur);
-		Currency gbp = Currency.getInstance("GBP");
-		currencies.add(gbp);
-		Currency rub = Currency.getInstance("RUB");
-		currencies.add(rub);
-*/		
 		entity = new Account
 			("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", LocalDate.of(1989, 01, 30), "blackmamba", true);
 		entity.setCreatedAt(OffsetDateTime.now());
@@ -159,11 +146,8 @@ class BankControllerTest {
 		
 		modelMapper = new ModelMapper();
 	}
-	
 	@BeforeEach
-	void set_up() {
-		phone = authentication().getName();		
-	}
+	void set_up() {phone = authentication().getName();}
 	
 	@Test
 	void notifyRegistersEmitterForAuthenticatedPhone() throws Exception {
@@ -194,7 +178,12 @@ class BankControllerTest {
 			.andExpect(model().attribute("account", account))
 //			.andExpect(model().attribute("bills", bills))			
 			.andExpect(model().attribute("bills", account.getBills()))
-			.andExpect(model().attribute("currencies", any(Set.class)))
+			.andExpect(model().attribute("currencies", hasItems(
+					Currency.getInstance("USD"),
+					Currency.getInstance("EUR"),
+					Currency.getInstance("GBP"),
+					Currency.getInstance("RUB"),
+					Currency.getInstance("NOK"))))
 			.andExpect(view().name("account/private"));
 		
 //		verify(accountService).getAccountDTO(phone);
@@ -215,28 +204,49 @@ class BankControllerTest {
 	@Test
 	void can_create_new_bill() throws Exception {
 		
-		Bill bill = new Bill("SEA", true, entity);
+		String iso4217 = "NOK";
+		Bill bill = new Bill(iso4217, true, entity);
 		bill.setBalance(BigDecimal.valueOf(0.00));
 		bill.setCreatedAt(OffsetDateTime.now());
 		bill.setUpdatedAt(OffsetDateTime.now());
 		bill.setId(0);
-		when(accountService.addBill(anyString(), anyString()))
+		
+		when(accountService.addBill(anyString(), eq(iso4217)))
 			.thenReturn(modelMapper.map(bill, BillResponse.class));
 		
 		mockMVC.perform(post("/bills/add").with(csrf())
-									   .param("phone", anyString())
-									   .param("currency", anyString())
-					)
+									   .param("phone", phone)
+									   .param("currency", iso4217))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.id").exists())
 			.andExpect(jsonPath("$.createdAt").exists())
 			.andExpect(jsonPath("$.updatedAt").exists())
 			.andExpect(jsonPath("$.active").value(true))
 			.andExpect(jsonPath("$.balance").value("0.0"))
-			.andExpect(jsonPath("$.currency").value("SEA"));
+			.andExpect(jsonPath("$.currency").value("NOK"));
 //			.andExpect(jsonPath("$.owner").exists());
 		
-		verify(accountService).addBill(anyString(), anyString());
+		verify(accountService).addBill(eq(phone), eq(iso4217));
+	}
+	
+	@Test
+	void bill_creation_failed() throws Exception {
+		// 1. Valid ISO-4217 code, but absent from allowed currencies.txt -> RegistrationException
+		Assertions.assertThatThrownBy(() ->
+			mockMVC.perform(post("/bills/add").with(csrf())
+					.param("phone", phone)
+					.param("currency", "JPY"))
+			.andExpect(status().isBadRequest()))
+			.hasCause(new RegistrationException("Wrong currency provided"));
+		// 2. Invalid/non-existent ISO-4217 code -> IllegalArgumentException from Currency.getInstance()
+		Assertions.assertThatThrownBy(() ->
+			mockMVC.perform(post("/bills/add").with(csrf())
+					.param("phone", phone)
+					.param("currency", "SEA"))
+			.andExpect(status().isInternalServerError()))
+			.hasCauseInstanceOf(IllegalArgumentException.class);
+		
+		verify(accountService, never()).addBill(anyString(), anyString());
 	}
 	
 	@Test
@@ -382,7 +392,7 @@ class BankControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(model().size(1))
 			.andExpect(model().attributeExists("password"))
-			.andExpect(model().attribute("password", any(PasswordRequest.class)))
+			.andExpect(model().attribute("password", instanceOf(PasswordRequest.class)))
 			.andExpect(view().name("account/password"));
 	}
 	
@@ -702,7 +712,6 @@ class BankControllerTest {
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
-//													    .param("id", "0")
 													    .param("action", "deposit")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
@@ -716,7 +725,6 @@ class BankControllerTest {
 				.andExpect(view().name("bill/payment"));
 				
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
-//													    .param("id", "0")
 													    .param("action", "withdraw")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
@@ -730,7 +738,6 @@ class BankControllerTest {
 				.andExpect(view().name("bill/payment"));
 				
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
@@ -745,7 +752,6 @@ class BankControllerTest {
 				.andExpect(view().name("bill/transfer"));
 		
 		mockMVC.perform(patch("/bills/launch/{id}", "0").with(csrf())
-//														.param("id", "0")
 														.param("action", "external")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
@@ -920,7 +926,7 @@ class BankControllerTest {
 												.contentType(MediaType.APPLICATION_JSON)
 												.content(mapper.writeValueAsString(dto))
 						)
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString("Source and target bills should not be the same")));	
 
 		verify(operationService, times(3)).transfer(anyDouble(), anyString(), anyString(), 
@@ -990,7 +996,7 @@ class BankControllerTest {
 												.contentType(MediaType.APPLICATION_JSON)
 												.content(mapper.writeValueAsString(dto))
 						)
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString("Wrong currency type of the target bill")));	
 
 		verify(operationService, times(2)).transfer(anyDouble(), anyString(), anyString(), 
@@ -1082,13 +1088,10 @@ class BankControllerTest {
 	}
 	
 	@AfterEach
-	void tear_down() {
-		phone = null;
-	}
+	void tear_down() {phone = null;}
 	
 	@AfterAll
 	static void clear() {
-//		currencies = null;
 		entity = null;
 		pwDTO = null;
     	operation = null;

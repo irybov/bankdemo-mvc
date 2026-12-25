@@ -36,7 +36,7 @@ public class OperationServiceDAO implements OperationService {
 				.collect(Collectors.toList());
 	}
 	
-	public Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
+	public Page<OperationResponse> getPage(int id, String action, Double minval, Double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable) {
 		return operationDAO.getPage(id, action, minval, maxval, mindate, maxdate, pageable)
 				.map(source -> modelMapper.map(source, OperationResponse.class));

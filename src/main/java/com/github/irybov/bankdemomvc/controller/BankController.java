@@ -158,7 +158,7 @@ public class BankController extends BaseController {
 	public BillResponse createBill(@RequestParam Map<String, String> params, HttpServletResponse response) {
 
 		String phone = params.get("phone");
-		String currency = params.get("currency");
+		String currency = params.get("currency").toUpperCase();
 		
 		if(currencies.contains(Currency.getInstance(currency))) {
 			log.info("Client {} creates new {} bill", phone, currency);
@@ -338,19 +338,13 @@ public class BankController extends BaseController {
 	@ResponseBody
 	public ResponseEntity<String> receiveMoney(@Valid @RequestBody OperationRequest dto) {	
 		
-		try {
-			Operation operation = operationService.transfer
-			(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
-					dto.getSender(), dto.getRecipient(), dto.getBank());
-			billService.external(operation);
-			log.info("{} has been recieved to bill {}", operation.getAmount(), operation.getRecipient());
-		}
-		catch (PaymentException exc) {
-			log.warn(exc.getMessage(), exc);
-			return new ResponseEntity<String>(exc.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
-		}
-		executorService.execute(() -> {activateEmitter(dto.getRecipient(), dto.getAmount());});
+		Operation operation = operationService.transfer
+		(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
+				dto.getSender(), dto.getRecipient(), dto.getBank());
+		billService.external(operation);
+		log.info("{} has been recieved to bill {}", operation.getAmount(), operation.getRecipient());
 		
+		executorService.execute(() -> {activateEmitter(dto.getRecipient(), dto.getAmount());});
 		return ResponseEntity.ok().body(new String("Successfully received"));
 	}
 	

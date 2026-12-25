@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -143,8 +144,6 @@ class AdminControllerTest {
 		entity.setCreatedAt(OffsetDateTime.now());
 		entity.setUpdatedAt(OffsetDateTime.now());
 		entity.setId(0);
-		
-//		modelMapper = new ModelMapper();
 	}
 	
 	@BeforeEach
@@ -211,22 +210,17 @@ class AdminControllerTest {
 	private byte[] data_2_gzip_converter(List<AccountResponse> clients) throws IOException {
 		
 		String json = mapper.writeValueAsString(clients);
-//		try {json = mapper.writeValueAsString(clients);}
-//		catch (JsonProcessingException exc) {log.error(exc.getMessage(), exc);}
-		
 		byte[] data = json.getBytes(StandardCharsets.UTF_8);
+		
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		try(OutputStream gzip = new GZIPOutputStream(baos);){
 			gzip.write(data);
 			gzip.flush();
 		}
-//		catch (IOException exc) {throw new IOException();}
 		
 		byte[] bytes = baos.toByteArray();
 		try {baos.flush();}
-//		catch (IOException exc) {throw new IOException();}
 		finally {baos.close();}
-		
 		return bytes;
 	}
 	
@@ -368,8 +362,14 @@ class AdminControllerTest {
 //										   page.getSortDirection(), page.getSortBy());
 		Page<OperationResponse> operationPage = new PageImpl<>(operations);
 		
-		when(operationService.getPage(anyInt(), anyString(), anyDouble(), anyDouble(),
-				any(OffsetDateTime.class), any(OffsetDateTime.class), any(Pageable.class)))
+		when(operationService.getPage(
+				anyInt(),
+				nullable(String.class),
+				nullable(Double.class),
+				nullable(Double.class),
+				nullable(OffsetDateTime.class),
+				nullable(OffsetDateTime.class),
+				any(Pageable.class)))
 				.thenReturn(operationPage);
 		
 		mockMVC.perform(get("/operations/list/{id}", "0"))
@@ -379,8 +379,14 @@ class AdminControllerTest {
 			.andExpect(jsonPath("$.content").isArray())
 			.andExpect(jsonPath("$.content").isNotEmpty());
 		
-		verify(operationService).getPage(anyInt(), anyString(), anyDouble(), anyDouble(),
-				any(OffsetDateTime.class), any(OffsetDateTime.class), any(Pageable.class));
+		verify(operationService).getPage(
+				anyInt(),
+				nullable(String.class),
+				nullable(Double.class),
+				nullable(Double.class),
+				nullable(OffsetDateTime.class),
+				nullable(OffsetDateTime.class),
+				any(Pageable.class));
 	}
 	
 	@Test
@@ -424,6 +430,7 @@ class AdminControllerTest {
 		verify(billService).getBillDTO(anyInt());
 	}	
 	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) throws IOException {
+		
 	    AccountResponse account = bill.getOwner();
 
 	    List<String[]> data = new ArrayList<>();
@@ -487,7 +494,6 @@ class AdminControllerTest {
 	@AfterAll
 	static void clear() {
 		entity = null;
-//		modelMapper = null;
 	}
 	
 }

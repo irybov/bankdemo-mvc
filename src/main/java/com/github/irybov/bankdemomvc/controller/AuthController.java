@@ -135,19 +135,6 @@ public class AuthController extends BaseController {
 		}
 		if (key != null) pendingAccountsCache.asMap().putIfAbsent(key, accountRequest);
 		return "auth/info";
-/*		
-		try {
-			accountService.saveAccount(accountRequest);
-			response.setStatus(HttpServletResponse.SC_CREATED);
-			model.addAttribute("success", "Your account has been created");
-			return "auth/login";
-		}
-		catch (RuntimeException exc) {
-			log.error(exc.getMessage(), exc);
-			response.setStatus(HttpServletResponse.SC_CONFLICT);
-			model.addAttribute("message", exc.getMessage());
-			return "auth/register";
-		}*/
 	}
 
 	@ApiOperation("Acivates account by email link")
@@ -173,7 +160,6 @@ public class AuthController extends BaseController {
 	            return "auth/home";
 	        }
 	    }
-
 	    response.setStatus(HttpServletResponse.SC_GONE);
 	    model.addAttribute("message", "Link has been expired, try to register again");
 	    return "auth/home";

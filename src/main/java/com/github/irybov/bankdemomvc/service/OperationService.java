@@ -51,7 +51,7 @@ public interface OperationService {
 	
 	List<OperationResponse> getAll(int id);
 	
-	Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
+	Page<OperationResponse> getPage(int id, String action, Double minval, Double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable);
 	
 	void save(Operation operation);

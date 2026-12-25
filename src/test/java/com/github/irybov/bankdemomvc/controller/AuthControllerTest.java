@@ -42,7 +42,6 @@ import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.modelmapper.ModelMapper;
@@ -52,7 +51,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.mock.mockito.SpyBean;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -105,8 +103,8 @@ class AuthControllerTest {
 	
 	@Autowired
 	private MockMvc mockMVC;
-	@Autowired
-	ApplicationContext context;
+//	@Autowired
+//	ApplicationContext context;
 	@SpyBean
 	PasswordEncoder passwordEncoder;
 
